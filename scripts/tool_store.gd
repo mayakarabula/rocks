@@ -98,7 +98,7 @@ func _build_visual() -> void:
 	stencil_mesh.size = Vector3(0.9, 0.22, 0.05)
 	stencil.mesh = stencil_mesh
 	stencil.position = Vector3(-0.55, 1.05, 1.04)
-	stencil.material_override = RockFactory.material_for("prefab_dark")
+	stencil.material_override = RockFactory.material_for("hazard")
 	add_child(stencil)
 
 	for i in 3:

@@ -124,7 +124,7 @@ func _emit_floor_tile(tile: Vector2i, st: SurfaceTool) -> void:
 	var x1 := x0 + tile_size
 	var z1 := z0 + tile_size
 	var y := 0.02
-	_quad(st, Vector3(x0, y, z0), Vector3(x0, y, z1), Vector3(x1, y, z1), Vector3(x1, y, z0))
+	_quad(st, Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1))
 
 
 func _emit_wall_tile(tile: Vector2i, wall_tools: Dictionary, roof_st: SurfaceTool) -> void:
@@ -155,7 +155,7 @@ func _emit_wall_tile(tile: Vector2i, wall_tools: Dictionary, roof_st: SurfaceToo
 
 	var flat_roof := kind != "rubble" and is_equal_approx(h00, ROOF_Y) and is_equal_approx(h10, ROOF_Y) and is_equal_approx(h01, ROOF_Y) and is_equal_approx(h11, ROOF_Y)
 	if flat_roof:
-		_quad(roof_st, c00, c01, c11, c10)
+		_quad(roof_st, c00, c10, c11, c01)
 	else:
 		_tri(st, center, c00, c10)
 		_tri(st, center, c10, c11)

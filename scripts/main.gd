@@ -60,11 +60,11 @@ func _build_environment() -> void:
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Palette.VOID
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Palette.GRAY
-	e.ambient_light_energy = 0.72
+	e.ambient_light_color = Palette.CONCRETE
+	e.ambient_light_energy = 1.05
 	e.fog_enabled = true
 	e.fog_light_color = Palette.VOID
-	e.fog_density = 0.02
+	e.fog_density = 0.012
 	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	e.glow_enabled = false
 	e.ssao_enabled = false
@@ -72,7 +72,7 @@ func _build_environment() -> void:
 	add_child(env)
 
 	var fill := DirectionalLight3D.new()
-	fill.light_energy = 0.38
+	fill.light_energy = 0.62
 	fill.light_color = Palette.BONE
 	fill.shadow_enabled = false
 	fill.rotation_degrees = Vector3(-50, 35, 0)
@@ -184,15 +184,16 @@ func _run_launch_hooks() -> void:
 	elif args.has("--demo"):
 		await _run_demo()
 	elif args.has("--vista"):
-		camera_rig.distance = 22.0
-		camera_rig.pitch = deg_to_rad(-48.0)
-		camera_rig.position = cave.tile_to_world(Vector2i(11, 8))
+		camera_rig.distance = 30.0
+		camera_rig.pitch = deg_to_rad(-46.0)
+		camera_rig.yaw = deg_to_rad(42.0)
+		camera_rig.position = cave.tile_to_world(Vector2i(11, 11))
 		await _capture_screenshot(_shot_path(args, "--vista", "/tmp/rocks_vista.png"))
 	elif args.has("--closeup"):
-		camera_rig.distance = 10.0
-		camera_rig.pitch = deg_to_rad(-36.0)
-		camera_rig.yaw = deg_to_rad(40.0)
-		camera_rig.position = cave.tile_to_world(Vector2i(5, 4))
+		camera_rig.distance = 11.0
+		camera_rig.pitch = deg_to_rad(-34.0)
+		camera_rig.yaw = deg_to_rad(22.0)
+		camera_rig.position = cave.tile_to_world(Vector2i(4, 3))
 		await _capture_screenshot(_shot_path(args, "--closeup", "/tmp/rocks_closeup.png"))
 	elif args.has("--screenshot"):
 		var path := "/tmp/rocks_slice.png"

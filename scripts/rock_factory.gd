@@ -60,12 +60,12 @@ static func material_for(kind: String) -> StandardMaterial3D:
 			mat.roughness = 0.96
 			mat.albedo_texture = _texture_for("rubble")
 		"roof":
-			mat.albedo_color = Palette.BLACK
+			mat.albedo_color = Palette.GRAY
 			mat.roughness = 0.96
 			mat.albedo_texture = _texture_for("roof")
 			mat.uv1_triplanar = false
 		"floor":
-			mat.albedo_color = Palette.GUNMETAL
+			mat.albedo_color = Palette.GRAY
 			mat.albedo_texture = _texture_for("floor")
 			mat.uv1_triplanar = false
 		"base_floor":
@@ -184,9 +184,12 @@ static func _texel(kind: String, x: int, y: int) -> Color:
 		"rubble":
 			return Palette.SLATE.lerp(Palette.CONCRETE, n)
 		"roof":
-			return Palette.VOID.lerp(Palette.BLACK, n * 0.4)
+			var c := Palette.GUNMETAL.lerp(Palette.GRAY, n * 0.7)
+			if grit > 0.72:
+				c = c.darkened(0.12)
+			return c
 		"floor":
-			return Palette.SLATE.lerp(Palette.GUNMETAL, n)
+			return Palette.GUNMETAL.lerp(Palette.CONCRETE, n * 0.7)
 		"base_floor":
 			var c := Palette.GUNMETAL.lerp(Palette.SLATE, n)
 			if (x + y) % 8 == 0:
