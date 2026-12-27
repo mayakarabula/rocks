@@ -22,6 +22,7 @@ func _ready() -> void:
 		return
 	Game.reset_for_level(_level.win_crystals, _level.name)
 	_build_environment()
+	_apply_ps2_scale()
 	_build_world()
 	_build_camera()
 	_build_hud()
@@ -29,32 +30,65 @@ func _ready() -> void:
 	hud.box_select_toggled.connect(func(on: bool): input_controller.set_box_select_mode(on))
 	hud.rotate_pressed.connect(func(dir: int): camera_rig.rotate_step(dir))
 	hud.restart_pressed.connect(_restart)
+	_add_crt_grade()
 	_run_launch_hooks()
+
+
+func _apply_ps2_scale() -> void:
+	var vp := get_viewport()
+	vp.scaling_3d_scale = 0.7
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+
+
+func _add_crt_grade() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	layer.name = "CrtGrade"
+	add_child(layer)
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/crt_grade.gdshader")
+	rect.material = mat
+	layer.add_child(rect)
 
 
 func _build_environment() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.018, 0.016, 0.014)
+	e.background_color = Palette.VOID
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.12, 0.10, 0.08)
-	e.ambient_light_energy = 0.9
+	e.ambient_light_color = Palette.CONCRETE
+	e.ambient_light_energy = 1.24
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.07, 0.055, 0.04)
-	e.fog_density = 0.014
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.fog_mode = Environment.FOG_MODE_DEPTH
+	e.fog_light_color = Palette.VOID
+	e.fog_light_energy = 1.0
+	e.fog_density = 0.0
+	e.fog_depth_begin = 30.0
+	e.fog_depth_end = 68.0
+	e.fog_depth_curve = 1.2
+	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	e.glow_enabled = false
 	e.ssao_enabled = false
 	env.environment = e
 	add_child(env)
 
 	var fill := DirectionalLight3D.new()
-	fill.light_energy = 0.42
-	fill.light_color = Color(0.62, 0.58, 0.50)
+	fill.light_energy = 1.0
+	fill.light_color = Palette.BONE
 	fill.shadow_enabled = false
-	fill.rotation_degrees = Vector3(-50, 35, 0)
+	fill.rotation_degrees = Vector3(-52, 38, 0)
 	add_child(fill)
+
+	var rim := DirectionalLight3D.new()
+	rim.light_energy = 0.4
+	rim.light_color = Palette.CONCRETE
+	rim.shadow_enabled = false
+	rim.rotation_degrees = Vector3(-28, -142, 0)
+	add_child(rim)
 
 
 func _build_world() -> void:
@@ -68,16 +102,16 @@ func _build_world() -> void:
 	cave.setup(_level, pickups_root)
 	cave.tile_dug.connect(_on_world_changed)
 	cave.tile_blocked.connect(_on_world_blocked)
+	board = TaskBoard.new()
+	board.name = "TaskBoard"
+	add_child(board)
+	board.setup(cave)
+	board.jobs_changed.connect(_refresh_dig_markers)
 
 	store = ToolStore.new()
 	store.name = "ToolStore"
 	add_child(store)
 	store.setup(cave.base_center())
-
-	board = TaskBoard.new()
-	board.name = "TaskBoard"
-	add_child(board)
-	board.setup(cave)
 
 	var spawn_offsets := [Vector3(-1.4, 0, 1.6), Vector3(1.4, 0, 1.6), Vector3(0, 0, 2.6)]
 	for i in _level.miner_count:
@@ -137,9 +171,18 @@ func _assign_idle_miners() -> void:
 			miner.assign_job(job)
 
 
+func _refresh_dig_markers() -> void:
+	var tiles: Array[Vector2i] = []
+	for job in board.jobs:
+		if job["kind"] == "dig":
+			tiles.append(job["tile"])
+	cave.set_queued_digs(tiles)
+
+
 func _on_world_changed(_tile: Vector2i, _previous: String) -> void:
 	for miner in miners:
 		miner.notify_world_changed()
+	_refresh_dig_markers()
 
 
 func _on_world_blocked(_tile: Vector2i) -> void:
@@ -162,21 +205,30 @@ func _run_launch_hooks() -> void:
 	elif args.has("--demo"):
 		await _run_demo()
 	elif args.has("--vista"):
-		camera_rig.distance = 22.0
-		camera_rig.pitch = deg_to_rad(-48.0)
-		camera_rig.position = cave.tile_to_world(Vector2i(11, 8))
+		camera_rig.distance = 30.0
+		camera_rig.pitch = deg_to_rad(-46.0)
+		camera_rig.yaw = deg_to_rad(42.0)
+		camera_rig.position = cave.tile_to_world(Vector2i(11, 11))
 		await _capture_screenshot(_shot_path(args, "--vista", "/tmp/rocks_vista.png"))
 	elif args.has("--closeup"):
-		camera_rig.distance = 10.0
-		camera_rig.pitch = deg_to_rad(-36.0)
-		camera_rig.yaw = deg_to_rad(40.0)
-		camera_rig.position = cave.tile_to_world(Vector2i(5, 4))
+		camera_rig.distance = 11.0
+		camera_rig.pitch = deg_to_rad(-34.0)
+		camera_rig.yaw = deg_to_rad(22.0)
+		camera_rig.position = cave.tile_to_world(Vector2i(4, 3))
 		await _capture_screenshot(_shot_path(args, "--closeup", "/tmp/rocks_closeup.png"))
+	elif args.has("--base"):
+		camera_rig.distance = 10.2
+		camera_rig.pitch = deg_to_rad(-42.0)
+		camera_rig.yaw = deg_to_rad(48.0)
+		camera_rig.position = cave.base_center()
+		await _capture_screenshot(_shot_path(args, "--base", "/tmp/rocks_base.png"))
 	elif args.has("--screenshot"):
 		var path := "/tmp/rocks_slice.png"
 		var idx := args.find("--screenshot")
 		if idx >= 0 and idx + 1 < args.size() and not str(args[idx + 1]).begins_with("--"):
 			path = str(args[idx + 1])
+		if args.has("--jobs"):
+			hud.open_jobs()
 		await _capture_screenshot(path)
 
 

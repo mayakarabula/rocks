@@ -1,7 +1,7 @@
 class_name RockFactory
 extends RefCounted
 
-## Procedural sci-fi mining materials, textures, and detail meshes.
+## Procedural materials and detail meshes, all driven by Palette.
 
 static var _crystal_mesh: ArrayMesh
 static var _ore_mesh: ArrayMesh
@@ -25,124 +25,135 @@ static func material_for(kind: String) -> StandardMaterial3D:
 	if _materials.has(kind):
 		return _materials[kind]
 	var mat := StandardMaterial3D.new()
-	mat.roughness = 0.86
+	mat.roughness = 0.88
 	mat.metallic = 0.0
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	mat.uv1_triplanar = true
 	mat.uv1_world_triplanar = true
-	mat.uv1_scale = Vector3(0.45, 0.45, 0.45)
+	mat.uv1_scale = Vector3(0.55, 0.55, 0.55)
 	match kind:
 		"loose":
-			mat.albedo_color = Color(0.70, 0.54, 0.36)
-			mat.roughness = 0.94
+			mat.albedo_color = Palette.CONCRETE
 			mat.albedo_texture = _texture_for("loose")
 		"hard":
-			mat.albedo_color = Color(0.46, 0.44, 0.42)
-			mat.roughness = 0.8
+			mat.albedo_color = Palette.CONCRETE
+			mat.roughness = 0.78
 			mat.albedo_texture = _texture_for("hard")
 		"solid":
-			mat.albedo_color = Color(0.20, 0.19, 0.20)
+			mat.albedo_color = Palette.GUNMETAL
 			mat.roughness = 0.7
 			mat.albedo_texture = _texture_for("solid")
 		"ore":
-			mat.albedo_color = Color(0.58, 0.42, 0.26)
+			mat.albedo_color = Palette.CONCRETE
 			mat.albedo_texture = _texture_for("ore")
 		"crystal":
-			mat.albedo_color = Color(0.38, 0.48, 0.46)
+			mat.albedo_color = Palette.BONE
 			mat.albedo_texture = _texture_for("crystal")
 		"unstable":
-			mat.albedo_color = Color(0.62, 0.38, 0.26)
+			mat.albedo_color = Palette.ORANGE_DIM
 			mat.albedo_texture = _texture_for("unstable")
 			mat.emission_enabled = true
-			mat.emission = Color(0.35, 0.12, 0.05)
-			mat.emission_energy_multiplier = 0.35
+			mat.emission = Palette.ORANGE
+			mat.emission_energy_multiplier = 0.28
 		"rubble":
-			mat.albedo_color = Color(0.46, 0.36, 0.26)
+			mat.albedo_color = Palette.CONCRETE
 			mat.roughness = 0.96
 			mat.albedo_texture = _texture_for("rubble")
 		"roof":
-			mat.albedo_color = Color(0.07, 0.065, 0.06)
-			mat.roughness = 0.95
+			mat.albedo_color = Palette.SLATE
+			mat.roughness = 0.96
 			mat.albedo_texture = _texture_for("roof")
 			mat.uv1_triplanar = false
 		"floor":
-			mat.albedo_color = Color(0.36, 0.28, 0.20)
-			mat.roughness = 0.95
+			mat.albedo_color = Palette.SLATE
 			mat.albedo_texture = _texture_for("floor")
 			mat.uv1_triplanar = false
 		"base_floor":
-			mat.albedo_color = Color(0.30, 0.32, 0.33)
-			mat.metallic = 0.15
-			mat.roughness = 0.7
+			mat.albedo_color = Palette.GUNMETAL
+			mat.metallic = 0.2
+			mat.roughness = 0.62
+			mat.albedo_texture = _texture_for("base_floor")
 			mat.uv1_triplanar = false
 		"ore_vein":
-			mat.albedo_color = Color(0.78, 0.52, 0.18)
-			mat.metallic = 0.62
-			mat.roughness = 0.32
+			mat.albedo_color = Palette.AMBER
+			mat.metallic = 0.55
+			mat.roughness = 0.28
 			mat.emission_enabled = true
-			mat.emission = Color(0.45, 0.26, 0.06)
-			mat.emission_energy_multiplier = 0.25
+			mat.emission = Palette.ORANGE
+			mat.emission_energy_multiplier = 0.95
 			mat.uv1_triplanar = false
 		"crystal_glow":
-			mat.albedo_color = Color(0.22, 0.78, 0.72)
+			mat.albedo_color = Palette.WHITE
 			mat.emission_enabled = true
-			mat.emission = Color(0.12, 0.72, 0.62)
-			mat.emission_energy_multiplier = 1.7
-			mat.roughness = 0.22
+			mat.emission = Palette.ORANGE
+			mat.emission_energy_multiplier = 2.6
+			mat.roughness = 0.16
 			mat.uv1_triplanar = false
 		"suit":
-			mat.albedo_color = Color(0.38, 0.42, 0.36)
-			mat.roughness = 0.7
+			mat.albedo_color = Palette.BONE
+			mat.roughness = 0.72
+			mat.albedo_texture = _texture_for("suit")
 			mat.uv1_triplanar = false
 		"suit_dark":
-			mat.albedo_color = Color(0.18, 0.20, 0.19)
-			mat.roughness = 0.65
+			mat.albedo_color = Palette.GUNMETAL
+			mat.roughness = 0.6
 			mat.uv1_triplanar = false
 		"helmet":
-			mat.albedo_color = Color(0.55, 0.58, 0.52)
-			mat.metallic = 0.2
-			mat.roughness = 0.4
+			mat.albedo_color = Palette.CONCRETE
+			mat.metallic = 0.18
+			mat.roughness = 0.42
 			mat.uv1_triplanar = false
 		"visor":
-			mat.albedo_color = Color(0.08, 0.14, 0.16)
-			mat.metallic = 0.4
-			mat.roughness = 0.18
+			mat.albedo_color = Palette.BLACK
+			mat.metallic = 0.35
+			mat.roughness = 0.16
 			mat.uv1_triplanar = false
 		"lamp":
-			mat.albedo_color = Color(0.95, 0.88, 0.62)
+			mat.albedo_color = Palette.WHITE
 			mat.emission_enabled = true
-			mat.emission = Color(1.0, 0.86, 0.5)
-			mat.emission_energy_multiplier = 1.1
+			mat.emission = Palette.WHITE
+			mat.emission_energy_multiplier = 2.4
 			mat.uv1_triplanar = false
 		"prefab":
-			mat.albedo_color = Color(0.34, 0.37, 0.38)
+			mat.albedo_color = Palette.BONE
+			mat.metallic = 0.12
+			mat.roughness = 0.55
+			mat.albedo_texture = _texture_for("prefab")
+			mat.uv1_triplanar = false
+		"prefab_dark":
+			mat.albedo_color = Palette.GUNMETAL
 			mat.metallic = 0.35
 			mat.roughness = 0.48
 			mat.uv1_triplanar = false
-		"prefab_dark":
-			mat.albedo_color = Color(0.16, 0.18, 0.19)
-			mat.metallic = 0.4
-			mat.roughness = 0.5
-			mat.uv1_triplanar = false
 		"hazard":
-			mat.albedo_color = Color(0.72, 0.48, 0.16)
-			mat.roughness = 0.55
+			mat.albedo_color = Palette.ORANGE
+			mat.roughness = 0.5
+			mat.albedo_texture = _texture_for("hazard")
+			mat.uv1_triplanar = false
+		"select":
+			mat.albedo_color = Palette.ORANGE
+			mat.emission_enabled = true
+			mat.emission = Palette.ORANGE
+			mat.emission_energy_multiplier = 0.55
 			mat.uv1_triplanar = false
 		_:
-			mat.albedo_color = Color(0.5, 0.5, 0.5)
+			mat.albedo_color = Palette.GRAY
 			mat.uv1_triplanar = false
 	_materials[kind] = mat
 	return mat
 
 
+static func hazard_texture() -> Texture2D:
+	return _texture_for("hazard")
+
+
 static func _texture_for(kind: String) -> Texture2D:
 	if _textures.has(kind):
 		return _textures[kind]
-	var img := Image.create(64, 64, true, Image.FORMAT_RGB8)
-	for y in 64:
-		for x in 64:
+	var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
+	for y in 32:
+		for x in 32:
 			img.set_pixel(x, y, _texel(kind, x, y))
-	img.generate_mipmaps()
 	var tex := ImageTexture.create_from_image(img)
 	_textures[kind] = tex
 	return tex
@@ -150,41 +161,58 @@ static func _texture_for(kind: String) -> Texture2D:
 
 static func _texel(kind: String, x: int, y: int) -> Color:
 	var n := _noise(x, y, kind.hash())
-	var n2 := _noise(x * 2, y * 2, kind.hash() + 17)
+	var grit := _noise(x * 3, y * 3, kind.hash() + 9)
 	match kind:
 		"loose":
-			var c := Color(0.55, 0.42, 0.28).lerp(Color(0.78, 0.62, 0.40), n)
-			if n2 > 0.72:
-				c = c.darkened(0.18)
+			var c := Palette.GRAY.lerp(Palette.CONCRETE, 0.45 + n * 0.4)
+			if grit > 0.7:
+				c = c.darkened(0.1)
 			return c
 		"hard":
-			return Color(0.28, 0.27, 0.26).lerp(Color(0.50, 0.48, 0.46), n * 0.7)
+			return Palette.GRAY.lerp(Palette.CONCRETE, 0.25 + n * 0.45)
 		"solid":
-			var c := Color(0.08, 0.08, 0.09).lerp(Color(0.22, 0.21, 0.22), n * 0.55)
-			if n2 > 0.8:
-				c = c.lightened(0.08)
-			return c
+			return Palette.SLATE.lerp(Palette.GUNMETAL, n * 0.55)
 		"ore":
-			var c := Color(0.40, 0.30, 0.20).lerp(Color(0.58, 0.42, 0.26), n)
-			var vein := absf(sin(float(x) * 0.35 + float(y) * 0.18 + n * 4.0))
-			if vein > 0.82:
-				c = Color(0.82, 0.55, 0.18)
+			var c := Palette.GRAY.lerp(Palette.CONCRETE, n)
+			var vein := absf(sin(float(x) * 0.55 + float(y) * 0.27 + n * 3.0))
+			if vein > 0.68:
+				c = Palette.AMBER.lerp(Palette.ORANGE, grit)
 			return c
 		"crystal":
-			var c := Color(0.22, 0.30, 0.30).lerp(Color(0.34, 0.46, 0.44), n)
-			if n2 > 0.78:
-				c = Color(0.25, 0.85, 0.76)
+			var c := Palette.CONCRETE.lerp(Palette.BONE, n)
+			if grit > 0.62:
+				c = Palette.ORANGE.lerp(Palette.WHITE, 0.45)
 			return c
 		"unstable":
-			return Color(0.42, 0.24, 0.16).lerp(Color(0.66, 0.40, 0.26), n)
+			return Palette.ORANGE_DIM.lerp(Palette.ORANGE, n * 0.7)
 		"rubble":
-			return Color(0.30, 0.24, 0.18).lerp(Color(0.50, 0.38, 0.26), n)
+			return Palette.GUNMETAL.lerp(Palette.CONCRETE, n)
 		"roof":
-			return Color(0.06, 0.055, 0.05).lerp(Color(0.14, 0.12, 0.11), n * 0.5)
+			var c := Palette.BLACK.lerp(Palette.SLATE, n * 0.55)
+			if grit > 0.72:
+				c = c.darkened(0.08)
+			return c
 		"floor":
-			return Color(0.24, 0.19, 0.14).lerp(Color(0.40, 0.32, 0.22), n)
+			return Palette.BLACK.lerp(Palette.GUNMETAL, 0.42 + n * 0.38)
+		"base_floor":
+			var c := Palette.GUNMETAL.lerp(Palette.GRAY, n * 0.4)
+			if (x + y) % 8 == 0:
+				c = Palette.ORANGE_DIM
+			return c
+		"suit":
+			var c := Palette.BONE.lerp(Palette.CONCRETE, n * 0.25)
+			if grit > 0.82:
+				c = c.darkened(0.12)
+			return c
+		"prefab":
+			var c := Palette.BONE.lerp(Palette.CONCRETE, n * 0.2)
+			if grit > 0.8:
+				c = Palette.GRAY
+			return c
+		"hazard":
+			return Palette.ORANGE if ((x + y) / 4) % 2 == 0 else Palette.BLACK
 		_:
-			return Color(0.5, 0.5, 0.5)
+			return Palette.GRAY
 
 
 static func _noise(x: int, y: int, seed: int) -> float:
@@ -196,13 +224,13 @@ static func _noise(x: int, y: int, seed: int) -> float:
 static func _make_crystal_shard() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var top := Vector3(0.0, 0.42, 0.0)
-	var bot := Vector3(0.0, -0.18, 0.0)
+	var top := Vector3(0.0, 0.58, 0.0)
+	var bot := Vector3(0.0, -0.22, 0.0)
 	var ring := [
-		Vector3(0.12, 0.06, 0.0),
-		Vector3(0.0, 0.04, 0.11),
-		Vector3(-0.11, 0.05, 0.0),
-		Vector3(0.0, 0.03, -0.12),
+		Vector3(0.16, 0.08, 0.0),
+		Vector3(0.0, 0.05, 0.15),
+		Vector3(-0.15, 0.07, 0.0),
+		Vector3(0.0, 0.04, -0.16),
 	]
 	for i in 4:
 		var a: Vector3 = ring[i]
@@ -219,7 +247,7 @@ static func _make_crystal_shard() -> ArrayMesh:
 
 static func _make_ore_nugget() -> ArrayMesh:
 	var box := BoxMesh.new()
-	box.size = Vector3(0.28, 0.16, 0.22)
+	box.size = Vector3(0.36, 0.22, 0.28)
 	var st := SurfaceTool.new()
 	st.create_from(box, 0)
 	return st.commit()

@@ -47,13 +47,15 @@ func _build_visual() -> void:
 	door.material_override = dark
 	add_child(door)
 
-	var stripe := MeshInstance3D.new()
-	var stripe_mesh := BoxMesh.new()
-	stripe_mesh.size = Vector3(2.52, 0.12, 0.06)
-	stripe.mesh = stripe_mesh
-	stripe.position = Vector3(0, 1.28, 1.04)
-	stripe.material_override = hazard
-	add_child(stripe)
+	_hazard_band(Vector3(2.56, 0.22, 0.1), Vector3(0, 1.28, 1.06), hazard)
+	_hazard_band(Vector3(2.56, 0.22, 0.1), Vector3(0, 1.28, -1.06), hazard)
+	_hazard_band(Vector3(0.1, 0.22, 2.06), Vector3(1.28, 1.28, 0), hazard)
+	_hazard_band(Vector3(0.1, 0.22, 2.06), Vector3(-1.28, 1.28, 0), hazard)
+	_hazard_band(Vector3(3.18, 0.16, 0.2), Vector3(0, 0.16, 1.32), hazard)
+	_hazard_band(Vector3(3.18, 0.16, 0.2), Vector3(0, 0.16, -1.32), hazard)
+	_hazard_band(Vector3(0.2, 0.16, 2.68), Vector3(1.56, 0.16, 0), hazard)
+	_hazard_band(Vector3(0.2, 0.16, 2.68), Vector3(-1.56, 0.16, 0), hazard)
+	_hazard_band(Vector3(2.56, 0.18, 0.1), Vector3(0, 0.28, 1.06), hazard)
 
 	var vent := MeshInstance3D.new()
 	var vent_mesh := BoxMesh.new()
@@ -90,18 +92,53 @@ func _build_visual() -> void:
 	crate_mesh.size = Vector3(0.55, 0.4, 0.45)
 	crate.mesh = crate_mesh
 	crate.position = Vector3(1.45, 0.32, 0.7)
-	crate.material_override = RockFactory.material_for("suit_dark")
+	crate.material_override = RockFactory.material_for("prefab_dark")
 	add_child(crate)
+
+	var stencil := MeshInstance3D.new()
+	var stencil_mesh := BoxMesh.new()
+	stencil_mesh.size = Vector3(0.9, 0.28, 0.06)
+	stencil.mesh = stencil_mesh
+	stencil.position = Vector3(-0.55, 1.02, 1.05)
+	stencil.material_override = hazard
+	add_child(stencil)
+
+	for i in 3:
+		var rib := MeshInstance3D.new()
+		var rib_mesh := BoxMesh.new()
+		rib_mesh.size = Vector3(0.08, 1.2, 2.02)
+		rib.mesh = rib_mesh
+		rib.position = Vector3(-0.8 + float(i) * 0.8, 0.86, 0)
+		rib.material_override = RockFactory.material_for("prefab_dark")
+		add_child(rib)
+
+
+func _hazard_band(size: Vector3, pos: Vector3, mat: Material) -> void:
+	var band := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	band.mesh = mesh
+	band.position = pos
+	band.material_override = mat
+	add_child(band)
 
 
 func _add_light() -> void:
 	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.84, 0.58)
-	light.light_energy = 2.8
-	light.omni_range = 15.0
+	light.light_color = Palette.BONE
+	light.light_energy = 3.5
+	light.omni_range = 16.0
 	light.shadow_enabled = false
-	light.position = Vector3(0, 2.8, 0)
+	light.position = Vector3(0, 2.9, 0)
 	add_child(light)
+
+	var work := OmniLight3D.new()
+	work.light_color = Palette.ORANGE
+	work.light_energy = 1.5
+	work.omni_range = 8.5
+	work.shadow_enabled = false
+	work.position = Vector3(0, 1.7, 1.3)
+	add_child(work)
 
 
 func is_in_drop_range(world_pos: Vector3) -> bool:

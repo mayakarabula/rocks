@@ -17,11 +17,11 @@ func setup(p_kind: String, p_tile: Vector2i, world_pos: Vector3) -> void:
 	if kind == "ore":
 		_mesh.mesh = RockFactory.ore_mesh()
 		_mesh.material_override = RockFactory.material_for("ore_vein")
-		_mesh.scale = Vector3(1.6, 1.6, 1.6)
+		_mesh.scale = Vector3(1.9, 1.9, 1.9)
 	else:
 		_mesh.mesh = RockFactory.crystal_mesh()
 		_mesh.material_override = RockFactory.material_for("crystal_glow")
-		_mesh.scale = Vector3(1.5, 1.7, 1.5)
+		_mesh.scale = Vector3(1.85, 2.05, 1.85)
 	add_child(_mesh)
 
 

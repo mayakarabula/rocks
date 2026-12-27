@@ -9,18 +9,30 @@ var _ore_label: Label
 var _crystal_label: Label
 var _goal_label: Label
 var _select_label: Label
+var _title: Label
 var _toast: Label
-var _priority_box: VBoxContainer
+var _top: PanelContainer
+var _top_flow: HFlowContainer
+var _priority_panel: PanelContainer
 var _priority_rows: VBoxContainer
+var _jobs_btn: Button
 var _win_panel: PanelContainer
 var _help: Label
 var _box_btn: Button
+var _tools: HBoxContainer
 var _toast_left: float = 0.0
 var _compact: bool = false
+var _jobs_open: bool = true
+var _font: Font
+var _font_bold: Font
+var _hazard_tex: Texture2D
 
 
 func _ready() -> void:
 	layer = 10
+	_font = load("res://assets/fonts/JetBrainsMono-Regular.ttf")
+	_font_bold = load("res://assets/fonts/JetBrainsMono-Bold.ttf")
+	_hazard_tex = RockFactory.hazard_texture()
 	_build()
 	Game.resources_changed.connect(_refresh)
 	Game.priorities_changed.connect(_rebuild_priorities)
@@ -46,65 +58,76 @@ func _build() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
-	var top := PanelContainer.new()
-	top.name = "TopBar"
-	top.mouse_filter = Control.MOUSE_FILTER_STOP
-	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top.offset_bottom = 72
-	root.add_child(top)
+	_top = PanelContainer.new()
+	_top.name = "TopBar"
+	_top.mouse_filter = Control.MOUSE_FILTER_STOP
+	_top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	root.add_child(_top)
 
-	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 16)
-	top.add_child(top_row)
+	var top_col := VBoxContainer.new()
+	top_col.add_theme_constant_override("separation", 0)
+	_top.add_child(top_col)
+	top_col.add_child(_stripe_bar())
 
-	var title := Label.new()
-	title.text = "ROCKS"
-	title.add_theme_font_size_override("font_size", 26)
-	top_row.add_child(title)
+	_top_flow = HFlowContainer.new()
+	_top_flow.add_theme_constant_override("h_separation", 14)
+	_top_flow.add_theme_constant_override("v_separation", 4)
+	top_col.add_child(_top_flow)
+
+	_title = Label.new()
+	_title.text = "ROCKS"
+	_top_flow.add_child(_title)
 
 	_ore_label = _stat_label()
-	top_row.add_child(_ore_label)
+	_top_flow.add_child(_ore_label)
 	_crystal_label = _stat_label()
-	top_row.add_child(_crystal_label)
+	_top_flow.add_child(_crystal_label)
 	_goal_label = _stat_label()
-	top_row.add_child(_goal_label)
+	_top_flow.add_child(_goal_label)
 	_select_label = _stat_label()
-	top_row.add_child(_select_label)
+	_top_flow.add_child(_select_label)
 
-	_priority_box = VBoxContainer.new()
-	_priority_box.name = "PriorityPanel"
-	_priority_box.mouse_filter = Control.MOUSE_FILTER_STOP
-	root.add_child(_priority_box)
+	_priority_panel = PanelContainer.new()
+	_priority_panel.name = "PriorityPanel"
+	_priority_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(_priority_panel)
+
+	var pcol := VBoxContainer.new()
+	pcol.add_theme_constant_override("separation", 8)
+	_priority_panel.add_child(pcol)
+	pcol.add_child(_stripe_bar())
 
 	var ptitle := Label.new()
-	ptitle.text = "Job priority"
-	ptitle.add_theme_font_size_override("font_size", 20)
-	_priority_box.add_child(ptitle)
+	ptitle.name = "PriorityTitle"
+	ptitle.text = "JOB PRIORITY"
+	pcol.add_child(ptitle)
 
 	_priority_rows = VBoxContainer.new()
 	_priority_rows.add_theme_constant_override("separation", 8)
-	_priority_box.add_child(_priority_rows)
+	pcol.add_child(_priority_rows)
 
-	var tools := HBoxContainer.new()
-	tools.name = "TouchTools"
-	tools.mouse_filter = Control.MOUSE_FILTER_STOP
-	tools.add_theme_constant_override("separation", 10)
-	root.add_child(tools)
+	_jobs_btn = _big_button("JOBS", _toggle_jobs)
+	_jobs_btn.name = "JobsToggle"
+	root.add_child(_jobs_btn)
 
-	tools.add_child(_big_button("Rotate L", func(): rotate_pressed.emit(-1)))
-	tools.add_child(_big_button("Rotate R", func(): rotate_pressed.emit(1)))
-	_box_btn = _big_button("Box select", _toggle_box)
-	tools.add_child(_box_btn)
+	_tools = HBoxContainer.new()
+	_tools.name = "TouchTools"
+	_tools.mouse_filter = Control.MOUSE_FILTER_STOP
+	_tools.add_theme_constant_override("separation", 10)
+	root.add_child(_tools)
+
+	_tools.add_child(_big_button("ROT L", func(): rotate_pressed.emit(-1)))
+	_tools.add_child(_big_button("ROT R", func(): rotate_pressed.emit(1)))
+	_box_btn = _big_button("BOX", _toggle_box)
+	_tools.add_child(_box_btn)
 
 	_help = Label.new()
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_help.add_theme_font_size_override("font_size", 14)
 	_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_help)
 
 	_toast = Label.new()
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.add_theme_font_size_override("font_size", 20)
 	_toast.visible = false
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_toast)
@@ -116,56 +139,125 @@ func _build() -> void:
 	var win_box := VBoxContainer.new()
 	win_box.add_theme_constant_override("separation", 12)
 	_win_panel.add_child(win_box)
+	win_box.add_child(_stripe_bar())
 	var win_title := Label.new()
-	win_title.text = "Mission complete"
+	win_title.text = "MISSION COMPLETE"
 	win_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	win_title.add_theme_font_size_override("font_size", 32)
 	win_box.add_child(win_title)
 	var win_body := Label.new()
 	win_body.text = "The crew brought the energy crystals home."
 	win_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	win_box.add_child(win_body)
-	var restart := _big_button("Play again", func(): restart_pressed.emit())
+	var restart := _big_button("PLAY AGAIN", func(): restart_pressed.emit())
 	win_box.add_child(restart)
 
-	_style_panel(top)
+	_style_panel(_top)
+	_style_panel(_priority_panel)
 	_style_panel(_win_panel)
+	_apply_retro_theme(root)
+
+
+func _stripe_bar() -> TextureRect:
+	var stripe := TextureRect.new()
+	stripe.texture = _hazard_tex
+	stripe.custom_minimum_size = Vector2(0, 12)
+	stripe.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	stripe.stretch_mode = TextureRect.STRETCH_TILE
+	stripe.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return stripe
 
 
 func _stat_label() -> Label:
 	var l := Label.new()
-	l.add_theme_font_size_override("font_size", 20)
 	return l
 
 
 func _big_button(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(120, 52)
-	b.add_theme_font_size_override("font_size", 18)
+	b.custom_minimum_size = Vector2(120, 56)
 	b.pressed.connect(cb)
 	return b
 
 
 func _style_panel(panel: PanelContainer) -> void:
+	panel.add_theme_stylebox_override("panel", _panel_box(Palette.BLACK, Palette.ORANGE))
+
+
+func _panel_box(bg: Color, border: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.07, 0.06, 0.88)
+	sb.bg_color = Palette.with_alpha(bg, 0.94)
+	sb.border_color = border
+	sb.border_width_left = 3
+	sb.border_width_top = 3
+	sb.border_width_right = 5
+	sb.border_width_bottom = 6
 	sb.content_margin_left = 12
 	sb.content_margin_right = 12
 	sb.content_margin_top = 8
+	sb.content_margin_bottom = 10
+	sb.shadow_color = Color(0, 0, 0, 0.72)
+	sb.shadow_size = 5
+	sb.shadow_offset = Vector2(3, 4)
+	sb.corner_radius_top_left = 0
+	sb.corner_radius_top_right = 0
+	sb.corner_radius_bottom_left = 0
+	sb.corner_radius_bottom_right = 0
+	return sb
+
+
+func _button_box(bg: Color, border: Color) -> StyleBoxFlat:
+	var sb := _panel_box(bg, border)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 8
 	sb.content_margin_bottom = 8
-	sb.corner_radius_top_left = 8
-	sb.corner_radius_top_right = 8
-	sb.corner_radius_bottom_left = 8
-	sb.corner_radius_bottom_right = 8
-	panel.add_theme_stylebox_override("panel", sb)
+	sb.shadow_size = 3
+	return sb
+
+
+func _apply_retro_theme(root: Control) -> void:
+	_tint_tree(root)
+
+
+func _tint_tree(node: Node) -> void:
+	if node is Label:
+		var label := node as Label
+		label.add_theme_color_override("font_color", Palette.ORANGE)
+		label.add_theme_font_override("font", _font_bold if label == _title else _font)
+		label.add_theme_font_size_override("font_size", 22 if label == _title else 18)
+	elif node is Button:
+		var button := node as Button
+		button.add_theme_font_override("font", _font_bold)
+		button.add_theme_font_size_override("font_size", 16)
+		button.add_theme_color_override("font_color", Palette.BLACK)
+		button.add_theme_color_override("font_hover_color", Palette.BLACK)
+		button.add_theme_color_override("font_pressed_color", Palette.BONE)
+		button.add_theme_stylebox_override("normal", _button_box(Palette.ORANGE, Palette.BONE))
+		button.add_theme_stylebox_override("hover", _button_box(Palette.AMBER, Palette.WHITE))
+		button.add_theme_stylebox_override("pressed", _button_box(Palette.ORANGE_DIM, Palette.ORANGE))
+	for child in node.get_children():
+		_tint_tree(child)
+	if _help:
+		_help.add_theme_color_override("font_color", Palette.BONE)
+		_help.add_theme_font_size_override("font_size", 14)
+	if _title:
+		_title.add_theme_font_size_override("font_size", 24 if _compact else 26)
+		_title.add_theme_font_override("font", _font_bold)
 
 
 func _refresh() -> void:
-	_ore_label.text = "Ore  %d" % Game.ore
-	_crystal_label.text = "Crystals  %d" % Game.crystals
-	_goal_label.text = "Goal  %d" % Game.win_crystals
-	_select_label.text = "Selected  %d" % Game.selected_count
+	if _compact:
+		_ore_label.text = "ORE %d" % Game.ore
+		_crystal_label.text = "CRY %d" % Game.crystals
+		_goal_label.text = "GOAL %d" % Game.win_crystals
+		_select_label.text = "SEL %d" % Game.selected_count
+	else:
+		_ore_label.text = "ORE  %d" % Game.ore
+		_crystal_label.text = "CRYSTALS  %d" % Game.crystals
+		_goal_label.text = "GOAL  %d" % Game.win_crystals
+		_select_label.text = "SELECTED  %d" % Game.selected_count
 
 
 func _rebuild_priorities() -> void:
@@ -174,19 +266,21 @@ func _rebuild_priorities() -> void:
 	for i in Game.priorities.size():
 		var kind: String = Game.priorities[i]
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
+		row.add_theme_constant_override("separation", 8)
 		var label := Label.new()
-		label.text = "%d. %s" % [i + 1, Game.PRIORITY_LABELS.get(kind, kind)]
+		label.text = "%d  %s" % [i + 1, str(Game.PRIORITY_LABELS.get(kind, kind)).to_upper()]
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.add_theme_font_size_override("font_size", 18)
+		label.clip_text = true
 		row.add_child(label)
-		var up := _big_button("Up", _move_priority.bind(i, -1))
-		up.custom_minimum_size = Vector2(64, 48)
-		var down := _big_button("Dn", _move_priority.bind(i, 1))
-		down.custom_minimum_size = Vector2(64, 48)
+		var up := _big_button("UP", _move_priority.bind(i, -1))
+		up.custom_minimum_size = Vector2(58, 48)
+		var down := _big_button("DN", _move_priority.bind(i, 1))
+		down.custom_minimum_size = Vector2(58, 48)
 		row.add_child(up)
 		row.add_child(down)
 		_priority_rows.add_child(row)
+	_apply_retro_theme(get_child(0))
+	_relayout()
 
 
 func _move_priority(index: int, direction: int) -> void:
@@ -194,64 +288,100 @@ func _move_priority(index: int, direction: int) -> void:
 
 
 func _toggle_box() -> void:
-	var on := _box_btn.button_pressed if _box_btn.toggle_mode else false
-	# Manual toggle
-	var now_on := _box_btn.text == "Box select"
+	var now_on := _box_btn.text == "BOX" or _box_btn.text == "Box select"
 	if now_on:
-		_box_btn.text = "Boxing…"
+		_box_btn.text = "BOXING"
 		box_select_toggled.emit(true)
 		Game.show_toast("Drag a box around miners")
 	else:
-		_box_btn.text = "Box select"
+		_box_btn.text = "BOX"
 		box_select_toggled.emit(false)
+
+
+func _toggle_jobs() -> void:
+	_jobs_open = not _jobs_open
+	_relayout()
+
+
+func open_jobs() -> void:
+	_jobs_open = true
+	_relayout()
 
 
 func _relayout() -> void:
 	var size := get_viewport().get_visible_rect().size
+	var was_compact := _compact
 	_compact = size.x < 800.0 or size.y > size.x
-	var root: Control = get_child(0)
-	var top: Control = root.get_node("TopBar")
-	top.offset_bottom = 88 if _compact else 72
+	if _compact and not was_compact:
+		_jobs_open = false
+	elif not _compact:
+		_jobs_open = true
+
+	_refresh()
+	_top.offset_left = 0
+	_top.offset_right = 0
+	_top.offset_top = 0
+	_top.offset_bottom = 74 if _compact else 78
+
+	_jobs_btn.visible = _compact
+	_jobs_btn.text = "CLOSE" if _jobs_open else "JOBS"
+	_priority_panel.visible = _jobs_open
 
 	if _compact:
-		_priority_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-		_priority_box.offset_left = 8
-		_priority_box.offset_right = -8
-		_priority_box.offset_top = -372
-		_priority_box.offset_bottom = -100
+		_jobs_btn.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		_jobs_btn.offset_left = 10
+		_jobs_btn.offset_right = 132
+		_jobs_btn.offset_top = -148
+		_jobs_btn.offset_bottom = -88
+		_jobs_btn.custom_minimum_size = Vector2(118, 56)
+
+		_priority_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		_priority_panel.offset_left = 8
+		_priority_panel.offset_right = -8
+		_priority_panel.offset_top = -372
+		_priority_panel.offset_bottom = -156
 		_help.visible = false
 	else:
-		_priority_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		_priority_box.offset_left = -280
-		_priority_box.offset_right = -12
-		_priority_box.offset_top = 84
-		_priority_box.offset_bottom = 320
+		_priority_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		_priority_panel.offset_left = -392
+		_priority_panel.offset_right = -16
+		_priority_panel.offset_top = 92
+		_priority_panel.offset_bottom = 362
 		_help.visible = true
 		_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-		_help.offset_left = 12
-		_help.offset_top = -148
-		_help.offset_right = 620
-		_help.offset_bottom = -82
+		_help.offset_left = 14
+		_help.offset_top = -156
+		_help.offset_right = 640
+		_help.offset_bottom = -86
 		_help.text = "WASD pan · Q/E rotate · wheel zoom · drag select · right-click dig/move\nRight-click a wall with nobody selected to queue a dig. Direct orders override automation."
 
-	var tools: Control = root.get_node("TouchTools")
-	tools.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	tools.offset_left = 8
-	tools.offset_right = -8
-	tools.offset_top = -80
-	tools.offset_bottom = -12
+	_tools.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_tools.offset_left = 8
+	_tools.offset_right = -8
+	_tools.offset_top = -80
+	_tools.offset_bottom = -12
+	for child in _tools.get_children():
+		if child is Button:
+			(child as Button).custom_minimum_size = Vector2(108 if _compact else 120, 56)
 
 	_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_toast.offset_top = 96
-	_toast.offset_left = -240
-	_toast.offset_right = 240
-	_toast.offset_bottom = 140
+	_toast.offset_top = 118 if _compact else 92
+	_toast.offset_left = -200
+	_toast.offset_right = 200
+	_toast.offset_bottom = 162 if _compact else 136
+	_toast.add_theme_font_size_override("font_size", 18)
 
 	_win_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_win_panel.offset_left = -220
-	_win_panel.offset_right = 220
-	_win_panel.offset_top = -110
-	_win_panel.offset_bottom = 110
+	_win_panel.offset_left = -230
+	_win_panel.offset_right = 230
+	_win_panel.offset_top = -120
+	_win_panel.offset_bottom = 120
+
+	if _title:
+		_title.add_theme_font_size_override("font_size", 22 if _compact else 26)
+	for label in [_ore_label, _crystal_label, _goal_label, _select_label]:
+		if label:
+			label.add_theme_font_size_override("font_size", 16 if _compact else 18)
 
 
 func _show_toast(text: String) -> void:

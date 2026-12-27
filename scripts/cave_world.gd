@@ -36,6 +36,8 @@ var _pickups_root: Node3D
 var _base_center: Vector3 = Vector3.ZERO
 var _terrain_root: Node3D
 var _detail_root: Node3D
+var _marker_root: Node3D
+var _queued_digs: Array[Vector2i] = []
 var _rumble_on: bool = false
 
 
@@ -49,6 +51,9 @@ func setup(p_level: LevelData, pickups_root: Node3D) -> void:
 	_detail_root = Node3D.new()
 	_detail_root.name = "SeamDetails"
 	add_child(_detail_root)
+	_marker_root = Node3D.new()
+	_marker_root.name = "DigMarkers"
+	add_child(_marker_root)
 	_build_pathfinding()
 	_build_visuals()
 	_compute_base_center()
@@ -124,7 +129,7 @@ func _emit_floor_tile(tile: Vector2i, st: SurfaceTool) -> void:
 	var x1 := x0 + tile_size
 	var z1 := z0 + tile_size
 	var y := 0.02
-	_quad(st, Vector3(x0, y, z0), Vector3(x0, y, z1), Vector3(x1, y, z1), Vector3(x1, y, z0))
+	_quad(st, Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1))
 
 
 func _emit_wall_tile(tile: Vector2i, wall_tools: Dictionary, roof_st: SurfaceTool) -> void:
@@ -155,7 +160,7 @@ func _emit_wall_tile(tile: Vector2i, wall_tools: Dictionary, roof_st: SurfaceToo
 
 	var flat_roof := kind != "rubble" and is_equal_approx(h00, ROOF_Y) and is_equal_approx(h10, ROOF_Y) and is_equal_approx(h01, ROOF_Y) and is_equal_approx(h11, ROOF_Y)
 	if flat_roof:
-		_quad(roof_st, c00, c01, c11, c10)
+		_quad(roof_st, c00, c10, c11, c01)
 	else:
 		_tri(st, center, c00, c10)
 		_tri(st, center, c10, c11)
@@ -197,7 +202,9 @@ func _rebuild_seam_details() -> void:
 					var ang := float((x * 3 + y + i * 2) % 8) * (TAU / 8.0)
 					nugget.position = origin + Vector3(cos(ang) * 0.55, 0.7 + float(i) * 0.35, sin(ang) * 0.55)
 					nugget.rotation = Vector3(0.2, ang, 0.15)
+					nugget.scale = Vector3.ONE * 1.25
 					_detail_root.add_child(nugget)
+				_add_seam_light(origin + Vector3(0, 1.05, 0), Palette.AMBER, 0.85, 4.2)
 			else:
 				for i in 3:
 					var shard := MeshInstance3D.new()
@@ -206,8 +213,41 @@ func _rebuild_seam_details() -> void:
 					var ang := float((x * 5 + y + i * 3) % 8) * (TAU / 8.0)
 					shard.position = origin + Vector3(cos(ang) * 0.48, 0.85 + float(i) * 0.28, sin(ang) * 0.48)
 					shard.rotation = Vector3(0.4, ang, 0.2)
-					shard.scale = Vector3.ONE * (1.15 + 0.12 * float(i))
+					shard.scale = Vector3.ONE * (1.45 + 0.16 * float(i))
 					_detail_root.add_child(shard)
+				_add_seam_light(origin + Vector3(0, 1.15, 0), Palette.ORANGE, 1.25, 4.8)
+
+
+func _add_seam_light(pos: Vector3, color: Color, energy: float, light_range: float) -> void:
+	var glow := OmniLight3D.new()
+	glow.light_color = color
+	glow.light_energy = energy
+	glow.omni_range = light_range
+	glow.shadow_enabled = false
+	glow.position = pos
+	_detail_root.add_child(glow)
+
+
+func set_queued_digs(tiles: Array[Vector2i]) -> void:
+	_queued_digs = tiles.duplicate()
+	_rebuild_dig_markers()
+
+
+func _rebuild_dig_markers() -> void:
+	if _marker_root == null:
+		return
+	for child in _marker_root.get_children():
+		child.queue_free()
+	for tile in _queued_digs:
+		if not is_diggable(tile):
+			continue
+		var marker := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(1.15, 0.14, 1.15)
+		marker.mesh = mesh
+		marker.material_override = RockFactory.material_for("hazard")
+		marker.position = tile_to_world(tile) + Vector3(0, 0.16, 0)
+		_marker_root.add_child(marker)
 
 
 func _tile_is_exposed(tile: Vector2i) -> bool:
