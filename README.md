@@ -1,1 +1,125 @@
-# rocks
+# Rocks
+
+Working title for a modern spiritual successor to the 1999 cave-digging RTS Rock Raiders. Concept name: **Planet U, Deeper**.
+
+This repository is the first playable vertical slice: one hand-made 24×24 cave, three miners, a Tool Store, dig / collect jobs, and a crystal quota. The look is original stylized low-poly sci-fi mining. Cave walls use the same grid structure as classic cave-digging RTS maps: full-height rock from floor to a shared roof, with corner slopes carved by neighbouring tiles.
+
+The slice runs in the Godot editor and as a **single-threaded Web export** (Compatibility / WebGL 2), including phones.
+
+## Open and run in Godot
+
+1. Install [Godot 4.8 stable](https://godotengine.org/download) (standard build, not .NET).
+2. Import this folder (`project.godot`).
+3. Press Play.
+
+The project uses the **GL Compatibility** renderer so the same scenes work on desktop, web, and mobile browsers.
+
+Headless check:
+
+```bash
+godot --headless --path . --quit
+godot --headless --path . -- --smoke
+```
+
+## Play in the browser
+
+After a web export, serve `build/web` over HTTP (opening `index.html` as a file will not work):
+
+```bash
+./tools/export_web.sh
+python3 -m http.server 8080 --directory build/web
+```
+
+Then open `http://localhost:8080`.
+
+The Web preset is **single-threaded** (`variant/thread_support=false`), so it does not need SharedArrayBuffer or COOP/COEP headers and can be hosted on ordinary static hosts.
+
+### GitHub Pages
+
+The workflow in `.github/workflows/web.yml` exports the web build, runs the smoke test, and deploys `main` to GitHub Pages.
+
+One-time repo setup:
+
+1. GitHub → **Settings → Pages**.
+2. Source: **GitHub Actions**.
+3. Merge to `main` (or run the workflow manually).
+
+The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pull requests still upload a `rocks-web` artifact you can download and serve locally.
+
+## Controls
+
+### Desktop
+
+| Action | Input |
+| --- | --- |
+| Pan | WASD, arrow keys, middle-mouse drag, or screen-edge scroll |
+| Rotate | Q / E |
+| Zoom | Mouse wheel |
+| Select miner | Left-click |
+| Box select | Left-drag |
+| Add/remove from selection | Shift + click |
+| Move | Right-click floor |
+| Dig | Right-click a diggable wall |
+| Queue a dig | Right-click a wall with nobody selected |
+
+### Touch / phone
+
+| Action | Input |
+| --- | --- |
+| Pan | One-finger drag |
+| Zoom | Pinch |
+| Rotate | Two-finger twist, or **Rotate L / R** |
+| Select | Tap a miner |
+| Order | Select, then tap a wall or the floor |
+| Box select | **Box select**, or long-press then drag |
+
+A direct order always overrides automation. Idle miners then pick the highest-priority reachable job from the panel (dig, collect ore, collect crystals). Reorder that list with the Up / Dn buttons.
+
+## Mission
+
+Dig out of the starting pocket, collect ore and energy crystals, and carry them back to the Tool Store. Collect **5 crystals** to finish. One wall is unstable and will rumble, then collapse and block a neighbouring tile.
+
+Wall types:
+
+- Loose rock — crumbly, quick to dig
+- Hard rock — darker and denser, slow to dig
+- Solid basalt — cannot be dug
+- Ore veins and crystal seams — drop pickups when dug
+
+Walls rise to a common roof. Outer corners cut into sloped wedges, inner corners fill in, and digging a tile reshapes that tile and its neighbours immediately.
+
+## Folder structure
+
+```
+project.godot          Godot 4.8 project, Compatibility renderer
+export_presets.cfg     Single-threaded Web export
+levels/cave_01.json    Data-driven tile map
+scenes/main.tscn       Root scene
+scripts/               Gameplay (GDScript)
+  game.gd              Autoload: resources, priorities, win
+  cave_world.gd        Grid, corner-height terrain meshes, AStarGrid2D
+  rock_factory.gd      Procedural rock textures, crystal, and ore meshes
+  miner.gd             Units, path following, dig/carry
+  task_board.gd        Job queue
+  camera_rig.gd        Angled RTS camera
+  input_controller.gd  Mouse, keyboard, touch
+  hud.gd               Resources, priority panel, win screen
+  landslide.gd         Simple collapse hazard
+web/shell.html         Mobile-friendly HTML shell
+tools/                 Export and smoke scripts
+.github/workflows/     Web export + Pages deploy
+```
+
+Add a level by copying `levels/cave_01.json`, editing the 24×24 glyph rows, and pointing `LEVEL_PATH` in `scripts/main.gd` at the new file.
+
+Glyphs: `.` floor, `#` loose, `H` hard, `S` solid, `O` ore, `C` crystal, `B` Tool Store floor, `L` unstable wall.
+
+## Next steps
+
+- Multi-level digging (ramps, caverns above and below)
+- Vehicles (small tunnelers, loaders, scanners)
+- More buildings (power, support station, teleport pad)
+- Cave creatures and simple combat
+- Local co-op
+- In-game level editor and a mod-friendly map format
+- Native Android / iOS exports

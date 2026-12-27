@@ -1,0 +1,28 @@
+# Godot 4
+.godot/
+*.translation
+.import/
+
+# Export artifacts
+build/
+export/
+*.pck
+*.zip
+android/
+.mono/
+data_*/
+*.apk
+*.aab
+*.ipa
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/
+.idea/
+
+# Local smoke / screenshot output
+/tmp-smoke/
+*.log
