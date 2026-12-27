@@ -35,5 +35,5 @@ Hazard orange/black diagonal stripes mark the Tool Store trim, HUD panel edges, 
 
 - Compatibility renderer, nearest-filtered low-res textures, slight 3D downscale.
 - Distance fog fades to VOID.
-- A cheap fullscreen grade adds light colour banding and scanline hints.
+- A cheap fullscreen grade adds light colour banding and scanline hints. A 4×4 Bayer dither runs before the quantize so lamp falloff does not form hard concentric rings.
 - UI is chunky black panels with orange bevels, hazard-stripe headers, and bundled JetBrains Mono (`assets/fonts/`).

@@ -102,7 +102,7 @@ assets/fonts/          Bundled JetBrains Mono for the HUD
   cave_world.gd        Grid, corner-height terrain meshes, AStarGrid2D
   rock_factory.gd      Procedural rock textures, crystal, and ore meshes
 docs/art-direction.md  Palette hex values and rendering notes
-shaders/crt_grade.gdshader  Light banding, dither, and scanline grade
+shaders/crt_grade.gdshader  Bayer dither, light banding, and scanline grade
   miner.gd             Units, path following, dig/carry
   task_board.gd        Job queue
   camera_rig.gd        Angled RTS camera

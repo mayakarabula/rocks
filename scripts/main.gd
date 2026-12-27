@@ -217,8 +217,8 @@ func _run_launch_hooks() -> void:
 		camera_rig.position = cave.tile_to_world(Vector2i(4, 3))
 		await _capture_screenshot(_shot_path(args, "--closeup", "/tmp/rocks_closeup.png"))
 	elif args.has("--base"):
-		camera_rig.distance = 12.5
-		camera_rig.pitch = deg_to_rad(-38.0)
+		camera_rig.distance = 10.2
+		camera_rig.pitch = deg_to_rad(-42.0)
 		camera_rig.yaw = deg_to_rad(48.0)
 		camera_rig.position = cave.base_center()
 		await _capture_screenshot(_shot_path(args, "--base", "/tmp/rocks_base.png"))
