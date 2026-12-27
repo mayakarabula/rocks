@@ -61,10 +61,15 @@ func _build_environment() -> void:
 	e.background_color = Palette.VOID
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Palette.CONCRETE
-	e.ambient_light_energy = 1.05
+	e.ambient_light_energy = 1.24
 	e.fog_enabled = true
+	e.fog_mode = Environment.FOG_MODE_DEPTH
 	e.fog_light_color = Palette.VOID
-	e.fog_density = 0.012
+	e.fog_light_energy = 1.0
+	e.fog_density = 0.0
+	e.fog_depth_begin = 30.0
+	e.fog_depth_end = 68.0
+	e.fog_depth_curve = 1.2
 	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	e.glow_enabled = false
 	e.ssao_enabled = false
@@ -72,11 +77,18 @@ func _build_environment() -> void:
 	add_child(env)
 
 	var fill := DirectionalLight3D.new()
-	fill.light_energy = 0.62
+	fill.light_energy = 1.0
 	fill.light_color = Palette.BONE
 	fill.shadow_enabled = false
-	fill.rotation_degrees = Vector3(-50, 35, 0)
+	fill.rotation_degrees = Vector3(-52, 38, 0)
 	add_child(fill)
+
+	var rim := DirectionalLight3D.new()
+	rim.light_energy = 0.4
+	rim.light_color = Palette.CONCRETE
+	rim.shadow_enabled = false
+	rim.rotation_degrees = Vector3(-28, -142, 0)
+	add_child(rim)
 
 
 func _build_world() -> void:
@@ -90,16 +102,16 @@ func _build_world() -> void:
 	cave.setup(_level, pickups_root)
 	cave.tile_dug.connect(_on_world_changed)
 	cave.tile_blocked.connect(_on_world_blocked)
+	board = TaskBoard.new()
+	board.name = "TaskBoard"
+	add_child(board)
+	board.setup(cave)
+	board.jobs_changed.connect(_refresh_dig_markers)
 
 	store = ToolStore.new()
 	store.name = "ToolStore"
 	add_child(store)
 	store.setup(cave.base_center())
-
-	board = TaskBoard.new()
-	board.name = "TaskBoard"
-	add_child(board)
-	board.setup(cave)
 
 	var spawn_offsets := [Vector3(-1.4, 0, 1.6), Vector3(1.4, 0, 1.6), Vector3(0, 0, 2.6)]
 	for i in _level.miner_count:
@@ -159,9 +171,18 @@ func _assign_idle_miners() -> void:
 			miner.assign_job(job)
 
 
+func _refresh_dig_markers() -> void:
+	var tiles: Array[Vector2i] = []
+	for job in board.jobs:
+		if job["kind"] == "dig":
+			tiles.append(job["tile"])
+	cave.set_queued_digs(tiles)
+
+
 func _on_world_changed(_tile: Vector2i, _previous: String) -> void:
 	for miner in miners:
 		miner.notify_world_changed()
+	_refresh_dig_markers()
 
 
 func _on_world_blocked(_tile: Vector2i) -> void:
@@ -195,11 +216,19 @@ func _run_launch_hooks() -> void:
 		camera_rig.yaw = deg_to_rad(22.0)
 		camera_rig.position = cave.tile_to_world(Vector2i(4, 3))
 		await _capture_screenshot(_shot_path(args, "--closeup", "/tmp/rocks_closeup.png"))
+	elif args.has("--base"):
+		camera_rig.distance = 12.5
+		camera_rig.pitch = deg_to_rad(-38.0)
+		camera_rig.yaw = deg_to_rad(48.0)
+		camera_rig.position = cave.base_center()
+		await _capture_screenshot(_shot_path(args, "--base", "/tmp/rocks_base.png"))
 	elif args.has("--screenshot"):
 		var path := "/tmp/rocks_slice.png"
 		var idx := args.find("--screenshot")
 		if idx >= 0 and idx + 1 < args.size() and not str(args[idx + 1]).begins_with("--"):
 			path = str(args[idx + 1])
+		if args.has("--jobs"):
+			hud.open_jobs()
 		await _capture_screenshot(path)
 
 

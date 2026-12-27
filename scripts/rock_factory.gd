@@ -36,18 +36,18 @@ static func material_for(kind: String) -> StandardMaterial3D:
 			mat.albedo_color = Palette.CONCRETE
 			mat.albedo_texture = _texture_for("loose")
 		"hard":
-			mat.albedo_color = Palette.GRAY
+			mat.albedo_color = Palette.CONCRETE
 			mat.roughness = 0.78
 			mat.albedo_texture = _texture_for("hard")
 		"solid":
-			mat.albedo_color = Palette.SLATE
+			mat.albedo_color = Palette.GUNMETAL
 			mat.roughness = 0.7
 			mat.albedo_texture = _texture_for("solid")
 		"ore":
-			mat.albedo_color = Palette.GRAY
+			mat.albedo_color = Palette.CONCRETE
 			mat.albedo_texture = _texture_for("ore")
 		"crystal":
-			mat.albedo_color = Palette.CONCRETE
+			mat.albedo_color = Palette.BONE
 			mat.albedo_texture = _texture_for("crystal")
 		"unstable":
 			mat.albedo_color = Palette.ORANGE_DIM
@@ -60,16 +60,16 @@ static func material_for(kind: String) -> StandardMaterial3D:
 			mat.roughness = 0.96
 			mat.albedo_texture = _texture_for("rubble")
 		"roof":
-			mat.albedo_color = Palette.GRAY
+			mat.albedo_color = Palette.SLATE
 			mat.roughness = 0.96
 			mat.albedo_texture = _texture_for("roof")
 			mat.uv1_triplanar = false
 		"floor":
-			mat.albedo_color = Palette.GRAY
+			mat.albedo_color = Palette.SLATE
 			mat.albedo_texture = _texture_for("floor")
 			mat.uv1_triplanar = false
 		"base_floor":
-			mat.albedo_color = Palette.SLATE
+			mat.albedo_color = Palette.GUNMETAL
 			mat.metallic = 0.2
 			mat.roughness = 0.62
 			mat.albedo_texture = _texture_for("base_floor")
@@ -77,17 +77,17 @@ static func material_for(kind: String) -> StandardMaterial3D:
 		"ore_vein":
 			mat.albedo_color = Palette.AMBER
 			mat.metallic = 0.55
-			mat.roughness = 0.34
+			mat.roughness = 0.28
 			mat.emission_enabled = true
 			mat.emission = Palette.ORANGE
-			mat.emission_energy_multiplier = 0.35
+			mat.emission_energy_multiplier = 0.95
 			mat.uv1_triplanar = false
 		"crystal_glow":
-			mat.albedo_color = Palette.BONE
+			mat.albedo_color = Palette.WHITE
 			mat.emission_enabled = true
 			mat.emission = Palette.ORANGE
-			mat.emission_energy_multiplier = 1.55
-			mat.roughness = 0.2
+			mat.emission_energy_multiplier = 2.6
+			mat.roughness = 0.16
 			mat.uv1_triplanar = false
 		"suit":
 			mat.albedo_color = Palette.BONE
@@ -111,8 +111,8 @@ static func material_for(kind: String) -> StandardMaterial3D:
 		"lamp":
 			mat.albedo_color = Palette.WHITE
 			mat.emission_enabled = true
-			mat.emission = Palette.ORANGE
-			mat.emission_energy_multiplier = 1.2
+			mat.emission = Palette.WHITE
+			mat.emission_energy_multiplier = 2.4
 			mat.uv1_triplanar = false
 		"prefab":
 			mat.albedo_color = Palette.BONE
@@ -143,6 +143,10 @@ static func material_for(kind: String) -> StandardMaterial3D:
 	return mat
 
 
+static func hazard_texture() -> Texture2D:
+	return _texture_for("hazard")
+
+
 static func _texture_for(kind: String) -> Texture2D:
 	if _textures.has(kind):
 		return _textures[kind]
@@ -160,38 +164,38 @@ static func _texel(kind: String, x: int, y: int) -> Color:
 	var grit := _noise(x * 3, y * 3, kind.hash() + 9)
 	match kind:
 		"loose":
-			var c := Palette.GRAY.lerp(Palette.CONCRETE, n)
+			var c := Palette.GRAY.lerp(Palette.CONCRETE, 0.45 + n * 0.4)
 			if grit > 0.7:
-				c = c.darkened(0.16)
+				c = c.darkened(0.1)
 			return c
 		"hard":
-			return Palette.GUNMETAL.lerp(Palette.GRAY, n * 0.65)
+			return Palette.GRAY.lerp(Palette.CONCRETE, 0.25 + n * 0.45)
 		"solid":
-			return Palette.BLACK.lerp(Palette.SLATE, n * 0.55)
+			return Palette.SLATE.lerp(Palette.GUNMETAL, n * 0.55)
 		"ore":
-			var c := Palette.GUNMETAL.lerp(Palette.GRAY, n)
+			var c := Palette.GRAY.lerp(Palette.CONCRETE, n)
 			var vein := absf(sin(float(x) * 0.55 + float(y) * 0.27 + n * 3.0))
-			if vein > 0.78:
+			if vein > 0.68:
 				c = Palette.AMBER.lerp(Palette.ORANGE, grit)
 			return c
 		"crystal":
-			var c := Palette.SLATE.lerp(Palette.CONCRETE, n)
-			if grit > 0.74:
-				c = Palette.ORANGE.lerp(Palette.WHITE, 0.35)
+			var c := Palette.CONCRETE.lerp(Palette.BONE, n)
+			if grit > 0.62:
+				c = Palette.ORANGE.lerp(Palette.WHITE, 0.45)
 			return c
 		"unstable":
 			return Palette.ORANGE_DIM.lerp(Palette.ORANGE, n * 0.7)
 		"rubble":
-			return Palette.SLATE.lerp(Palette.CONCRETE, n)
+			return Palette.GUNMETAL.lerp(Palette.CONCRETE, n)
 		"roof":
-			var c := Palette.GUNMETAL.lerp(Palette.GRAY, n * 0.7)
+			var c := Palette.BLACK.lerp(Palette.SLATE, n * 0.55)
 			if grit > 0.72:
-				c = c.darkened(0.12)
+				c = c.darkened(0.08)
 			return c
 		"floor":
-			return Palette.GUNMETAL.lerp(Palette.CONCRETE, n * 0.7)
+			return Palette.BLACK.lerp(Palette.GUNMETAL, 0.42 + n * 0.38)
 		"base_floor":
-			var c := Palette.GUNMETAL.lerp(Palette.SLATE, n)
+			var c := Palette.GUNMETAL.lerp(Palette.GRAY, n * 0.4)
 			if (x + y) % 8 == 0:
 				c = Palette.ORANGE_DIM
 			return c
@@ -220,13 +224,13 @@ static func _noise(x: int, y: int, seed: int) -> float:
 static func _make_crystal_shard() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var top := Vector3(0.0, 0.42, 0.0)
-	var bot := Vector3(0.0, -0.18, 0.0)
+	var top := Vector3(0.0, 0.58, 0.0)
+	var bot := Vector3(0.0, -0.22, 0.0)
 	var ring := [
-		Vector3(0.12, 0.06, 0.0),
-		Vector3(0.0, 0.04, 0.11),
-		Vector3(-0.11, 0.05, 0.0),
-		Vector3(0.0, 0.03, -0.12),
+		Vector3(0.16, 0.08, 0.0),
+		Vector3(0.0, 0.05, 0.15),
+		Vector3(-0.15, 0.07, 0.0),
+		Vector3(0.0, 0.04, -0.16),
 	]
 	for i in 4:
 		var a: Vector3 = ring[i]
@@ -243,7 +247,7 @@ static func _make_crystal_shard() -> ArrayMesh:
 
 static func _make_ore_nugget() -> ArrayMesh:
 	var box := BoxMesh.new()
-	box.size = Vector3(0.28, 0.16, 0.22)
+	box.size = Vector3(0.36, 0.22, 0.28)
 	var st := SurfaceTool.new()
 	st.create_from(box, 0)
 	return st.commit()

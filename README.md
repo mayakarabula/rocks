@@ -2,7 +2,7 @@
 
 Working title for a modern spiritual successor to the 1999 cave-digging RTS Rock Raiders. Concept name: **Planet U, Deeper**.
 
-This repository is the first playable vertical slice: one hand-made 24×24 cave, three miners, a Tool Store, dig / collect jobs, and a crystal quota. The look is PS2-era cassette futurism: worn concrete, gunmetal, bone-white suits, and hazard orange, locked to the palette in `docs/art-direction.md`. Cave walls use the same grid structure as classic cave-digging RTS maps: full-height rock from floor to a shared roof, with corner slopes carved by neighbouring tiles.
+This repository is the first playable vertical slice: one hand-made 24×24 cave, three miners, a Tool Store, dig / collect jobs, and a crystal quota. The look is PS2-era cassette futurism: worn concrete, gunmetal, bone-white suits, and hazard orange, locked to the palette in `docs/art-direction.md`. Wall faces read as concrete, floors as darker gunmetal, and the roof as near-black. HUD panels use chunky bevels, hazard-stripe headers, and bundled JetBrains Mono. On a narrow phone screen the top bar wraps to compact counters, and job priority stays behind a **JOBS** toggle so the cave remains visible. Cave walls use the same grid structure as classic cave-digging RTS maps: full-height rock from floor to a shared roof, with corner slopes carved by neighbouring tiles.
 
 The slice runs in the Godot editor and as a **single-threaded Web export** (Compatibility / WebGL 2), including phones.
 
@@ -73,7 +73,7 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Order | Select, then tap a wall or the floor |
 | Box select | **Box select**, or long-press then drag |
 
-A direct order always overrides automation. Idle miners then pick the highest-priority reachable job from the panel (dig, collect ore, collect crystals). Reorder that list with the Up / Dn buttons.
+A direct order always overrides automation. Idle miners then pick the highest-priority reachable job from the panel (dig, collect ore, collect crystals). Reorder that list with the UP / DN buttons. On a phone, open that panel with **JOBS**.
 
 ## Mission
 
@@ -98,6 +98,7 @@ scenes/main.tscn       Root scene
 scripts/               Gameplay (GDScript)
   game.gd              Autoload: resources, priorities, win
   palette.gd           Shared WHITE / ORANGE / GRAY / BLACK palette
+assets/fonts/          Bundled JetBrains Mono for the HUD
   cave_world.gd        Grid, corner-height terrain meshes, AStarGrid2D
   rock_factory.gd      Procedural rock textures, crystal, and ore meshes
 docs/art-direction.md  Palette hex values and rendering notes

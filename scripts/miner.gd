@@ -121,14 +121,14 @@ func _build_visual() -> void:
 	torus.ring_segments = 10
 	_ring.mesh = torus
 	_ring.position = Vector3(0, 0.06, 0)
-	_ring.material_override = RockFactory.material_for("select")
+	_ring.material_override = RockFactory.material_for("hazard")
 	_ring.visible = false
 	add_child(_ring)
 
 	_light = OmniLight3D.new()
-	_light.light_color = Palette.BONE
-	_light.light_energy = 1.35
-	_light.omni_range = 7.0
+	_light.light_color = Palette.WHITE
+	_light.light_energy = 2.05
+	_light.omni_range = 8.5
 	_light.shadow_enabled = false
 	_light.position = Vector3(0, 1.28, -0.18)
 	add_child(_light)

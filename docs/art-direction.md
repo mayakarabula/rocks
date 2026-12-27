@@ -20,9 +20,20 @@ Rocks uses a PS2-era cassette-futurism look: chunky retro-industrial hardware, w
 
 Do not introduce cyan, green, teal, or toy-plastic colours. Crystals glow orange/white. Ore reads as amber metal in gray rock.
 
+## Readability
+
+Keep the playable cave bright enough to separate surfaces at a glance:
+
+- Wall faces: CONCRETE / BONE
+- Floors: GUNMETAL / SLATE
+- Roof and distant void: SLATE / BLACK / VOID
+- Fog uses depth fade and starts beyond the nearby chambers
+
+Hazard orange/black diagonal stripes mark the Tool Store trim, HUD panel edges, queued digs, and selected miners.
+
 ## Rendering notes
 
 - Compatibility renderer, nearest-filtered low-res textures, slight 3D downscale.
 - Distance fog fades to VOID.
 - A cheap fullscreen grade adds light colour banding and scanline hints.
-- UI is black/bone panels with orange type, square corners, and a monospace system font when the platform has one.
+- UI is chunky black panels with orange bevels, hazard-stripe headers, and bundled JetBrains Mono (`assets/fonts/`).
