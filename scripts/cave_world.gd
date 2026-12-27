@@ -23,20 +23,32 @@ const DIG_TIMES := {
 	"unstable": 1.5,
 }
 
+const WALL_KINDS := ["loose", "hard", "solid", "ore", "crystal", "unstable", "rubble"]
+const ROOF_Y := 2.55
+const FLOOR_Y := 0.0
+const RUBBLE_Y := 1.05
+
 var level: LevelData
 var astar := AStarGrid2D.new()
 var tile_size: float = 2.0
 
-var _wall_nodes: Dictionary = {} # Vector2i -> Node3D
-var _floor_nodes: Dictionary = {}
 var _pickups_root: Node3D
 var _base_center: Vector3 = Vector3.ZERO
+var _terrain_root: Node3D
+var _detail_root: Node3D
+var _rumble_on: bool = false
 
 
 func setup(p_level: LevelData, pickups_root: Node3D) -> void:
 	level = p_level
 	tile_size = level.tile_size
 	_pickups_root = pickups_root
+	_terrain_root = Node3D.new()
+	_terrain_root.name = "Terrain"
+	add_child(_terrain_root)
+	_detail_root = Node3D.new()
+	_detail_root.name = "SeamDetails"
+	add_child(_detail_root)
 	_build_pathfinding()
 	_build_visuals()
 	_compute_base_center()
@@ -56,87 +68,181 @@ func _build_pathfinding() -> void:
 
 
 func _build_visuals() -> void:
+	rebuild_terrain()
+
+
+func rebuild_terrain() -> void:
+	for child in _terrain_root.get_children():
+		child.queue_free()
+	for child in _detail_root.get_children():
+		child.queue_free()
+
+	var floor_st := _begin_surface()
+	var roof_st := _begin_surface()
+	var wall_tools: Dictionary = {}
+	for kind in WALL_KINDS:
+		wall_tools[kind] = _begin_surface()
+
 	for y in level.height:
 		for x in level.width:
 			var tile := Vector2i(x, y)
-			_spawn_tile_visual(tile)
+			if is_blocked(tile):
+				_emit_wall_tile(tile, wall_tools, roof_st)
+			else:
+				_emit_floor_tile(tile, floor_st)
+
+	_commit_surface(floor_st, "floor")
+	_commit_surface(roof_st, "roof")
+	for kind in WALL_KINDS:
+		var mat_kind: String = kind
+		if kind == "unstable" and _rumble_on:
+			mat_kind = "unstable"
+		_commit_surface(wall_tools[kind], mat_kind)
+	_rebuild_seam_details()
 
 
-func _spawn_tile_visual(tile: Vector2i) -> void:
-	var glyph := level.glyph(tile)
-	if glyph == ".":
-		_add_floor(tile, "base_floor" if tile in level.base_tiles else "floor")
-	else:
-		_add_wall(tile, WALL_GLYPHS.get(glyph, "loose"))
-		_add_floor(tile, "floor")
-		_floor_nodes[tile].visible = false
+func _begin_surface() -> SurfaceTool:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	return st
 
 
-func _add_floor(tile: Vector2i, kind: String) -> void:
+func _commit_surface(st: SurfaceTool, kind: String) -> void:
+	st.generate_normals()
+	var mesh := st.commit()
+	if mesh.get_surface_count() == 0:
+		return
 	var mi := MeshInstance3D.new()
-	mi.mesh = RockFactory.floor_mesh()
+	mi.mesh = mesh
 	mi.material_override = RockFactory.material_for(kind)
-	mi.position = tile_to_world(tile) + Vector3(0, 0.08, 0)
-	add_child(mi)
-	_floor_nodes[tile] = mi
+	_terrain_root.add_child(mi)
 
 
-func _add_wall(tile: Vector2i, kind: String) -> void:
-	var root := Node3D.new()
-	root.position = tile_to_world(tile)
-	var variant := RockFactory.variant_for(tile)
-	var rock := MeshInstance3D.new()
-	rock.name = "Rock"
-	rock.mesh = RockFactory.rock_mesh(kind, variant)
-	rock.material_override = RockFactory.material_for(kind)
-	rock.position.y = 0.18 + _wall_half_height(kind)
-	rock.rotation.y = RockFactory.yaw_for(tile)
-	root.add_child(rock)
-	if kind == "ore":
-		_add_ore_veins(root, variant)
-	elif kind == "crystal":
-		_add_crystal_seams(root, variant)
-	root.set_meta("kind", kind)
-	add_child(root)
-	_wall_nodes[tile] = root
+func _emit_floor_tile(tile: Vector2i, st: SurfaceTool) -> void:
+	var x0 := float(tile.x) * tile_size
+	var z0 := float(tile.y) * tile_size
+	var x1 := x0 + tile_size
+	var z1 := z0 + tile_size
+	var y := 0.02
+	_quad(st, Vector3(x0, y, z0), Vector3(x0, y, z1), Vector3(x1, y, z1), Vector3(x1, y, z0))
 
 
-func _wall_half_height(kind: String) -> float:
-	match kind:
-		"solid":
-			return 1.04
-		"hard":
-			return 0.91
-		"rubble":
-			return 0.46
-		"loose":
-			return 0.76
-		_:
-			return 0.85
+func _emit_wall_tile(tile: Vector2i, wall_tools: Dictionary, roof_st: SurfaceTool) -> void:
+	var kind := wall_kind(tile)
+	if kind == "":
+		kind = "loose"
+	var st: SurfaceTool = wall_tools.get(kind, wall_tools["loose"])
+	var h00 := _corner_height(tile.x, tile.y)
+	var h10 := _corner_height(tile.x + 1, tile.y)
+	var h01 := _corner_height(tile.x, tile.y + 1)
+	var h11 := _corner_height(tile.x + 1, tile.y + 1)
+	var peak := RUBBLE_Y if kind == "rubble" else ROOF_Y
+	if kind == "rubble":
+		h00 = minf(h00, RUBBLE_Y)
+		h10 = minf(h10, RUBBLE_Y)
+		h01 = minf(h01, RUBBLE_Y)
+		h11 = minf(h11, RUBBLE_Y)
+
+	var x0 := float(tile.x) * tile_size
+	var z0 := float(tile.y) * tile_size
+	var x1 := x0 + tile_size
+	var z1 := z0 + tile_size
+	var c00 := Vector3(x0, h00, z0)
+	var c10 := Vector3(x1, h10, z0)
+	var c01 := Vector3(x0, h01, z1)
+	var c11 := Vector3(x1, h11, z1)
+	var center := Vector3((x0 + x1) * 0.5, peak, (z0 + z1) * 0.5)
+
+	var flat_roof := kind != "rubble" and is_equal_approx(h00, ROOF_Y) and is_equal_approx(h10, ROOF_Y) and is_equal_approx(h01, ROOF_Y) and is_equal_approx(h11, ROOF_Y)
+	if flat_roof:
+		_quad(roof_st, c00, c01, c11, c10)
+	else:
+		_tri(st, center, c00, c10)
+		_tri(st, center, c10, c11)
+		_tri(st, center, c11, c01)
+		_tri(st, center, c01, c00)
+
+	# Vertical skirts where a neighbour is open floor, so carved tunnels read as solid rock.
+	_skirt_if_open(st, tile + Vector2i(0, -1), c00, c10)
+	_skirt_if_open(st, tile + Vector2i(1, 0), c10, c11)
+	_skirt_if_open(st, tile + Vector2i(0, 1), c11, c01)
+	_skirt_if_open(st, tile + Vector2i(-1, 0), c01, c00)
 
 
-func _add_ore_veins(root: Node3D, variant: int) -> void:
-	for i in 4:
-		var nugget := MeshInstance3D.new()
-		nugget.mesh = RockFactory.ore_mesh()
-		nugget.material_override = RockFactory.material_for("ore_vein")
-		var ang := float((variant + i * 3) % 12) * (TAU / 12.0)
-		nugget.position = Vector3(cos(ang) * 0.78, 0.55 + float(i % 3) * 0.28, sin(ang) * 0.78)
-		nugget.scale = Vector3.ONE * 1.35
-		nugget.rotation = Vector3(0.3 * float(i), ang, 0.2)
-		root.add_child(nugget)
+func _skirt_if_open(st: SurfaceTool, neighbour: Vector2i, a: Vector3, b: Vector3) -> void:
+	if _tile_is_rock(neighbour):
+		return
+	var a0 := Vector3(a.x, FLOOR_Y, a.z)
+	var b0 := Vector3(b.x, FLOOR_Y, b.z)
+	if a.y <= FLOOR_Y + 0.01 and b.y <= FLOOR_Y + 0.01:
+		return
+	_quad(st, a0, a, b, b0)
 
 
-func _add_crystal_seams(root: Node3D, variant: int) -> void:
-	for i in 3:
-		var shard := MeshInstance3D.new()
-		shard.mesh = RockFactory.crystal_mesh()
-		shard.material_override = RockFactory.material_for("crystal_glow")
-		var ang := float((variant + i * 4) % 12) * (TAU / 12.0)
-		shard.position = Vector3(cos(ang) * 0.62, 0.95 + float(i) * 0.16, sin(ang) * 0.62)
-		shard.rotation = Vector3(0.45, ang, 0.2 * float(i - 1))
-		shard.scale = Vector3.ONE * (1.35 + 0.18 * float(i))
-		root.add_child(shard)
+func _rebuild_seam_details() -> void:
+	for y in level.height:
+		for x in level.width:
+			var tile := Vector2i(x, y)
+			var kind := wall_kind(tile)
+			if kind != "ore" and kind != "crystal":
+				continue
+			if not _tile_is_exposed(tile):
+				continue
+			var origin := tile_to_world(tile)
+			if kind == "ore":
+				for i in 3:
+					var nugget := MeshInstance3D.new()
+					nugget.mesh = RockFactory.ore_mesh()
+					nugget.material_override = RockFactory.material_for("ore_vein")
+					var ang := float((x * 3 + y + i * 2) % 8) * (TAU / 8.0)
+					nugget.position = origin + Vector3(cos(ang) * 0.55, 0.7 + float(i) * 0.35, sin(ang) * 0.55)
+					nugget.rotation = Vector3(0.2, ang, 0.15)
+					_detail_root.add_child(nugget)
+			else:
+				for i in 3:
+					var shard := MeshInstance3D.new()
+					shard.mesh = RockFactory.crystal_mesh()
+					shard.material_override = RockFactory.material_for("crystal_glow")
+					var ang := float((x * 5 + y + i * 3) % 8) * (TAU / 8.0)
+					shard.position = origin + Vector3(cos(ang) * 0.48, 0.85 + float(i) * 0.28, sin(ang) * 0.48)
+					shard.rotation = Vector3(0.4, ang, 0.2)
+					shard.scale = Vector3.ONE * (1.15 + 0.12 * float(i))
+					_detail_root.add_child(shard)
+
+
+func _tile_is_exposed(tile: Vector2i) -> bool:
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if not _tile_is_rock(tile + d):
+			return true
+	return false
+
+
+func _tile_is_rock(tile: Vector2i) -> bool:
+	if not level.in_bounds(tile):
+		return true
+	return level.glyph(tile) != "."
+
+
+func _corner_height(cx: int, cy: int) -> float:
+	for oy in [-1, 0]:
+		for ox in [-1, 0]:
+			if not _tile_is_rock(Vector2i(cx + ox, cy + oy)):
+				return FLOOR_Y
+	return ROOF_Y
+
+
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	_tri(st, a, b, c)
+	_tri(st, a, c, d)
+
+
+func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	st.set_uv(Vector2(a.x, a.z) * 0.35)
+	st.add_vertex(a)
+	st.set_uv(Vector2(b.x, b.z) * 0.35)
+	st.add_vertex(b)
+	st.set_uv(Vector2(c.x, c.z) * 0.35)
+	st.add_vertex(c)
 
 
 func _compute_base_center() -> void:
@@ -252,11 +358,7 @@ func dig_tile(tile: Vector2i) -> void:
 	var kind := wall_kind(tile)
 	level.set_glyph(tile, ".")
 	astar.set_point_solid(tile, false)
-	if _wall_nodes.has(tile):
-		_wall_nodes[tile].queue_free()
-		_wall_nodes.erase(tile)
-	if _floor_nodes.has(tile):
-		_floor_nodes[tile].visible = true
+	rebuild_terrain()
 	_burst_debris(tile, kind)
 	tile_dug.emit(tile, previous)
 	if previous == "O":
@@ -274,24 +376,20 @@ func collapse_tile(tile: Vector2i) -> void:
 	var kind := wall_kind(tile)
 	level.set_glyph(tile, "R")
 	astar.set_point_solid(tile, true)
-	if _wall_nodes.has(tile):
-		_wall_nodes[tile].queue_free()
-		_wall_nodes.erase(tile)
-	_add_wall(tile, "rubble")
-	if _floor_nodes.has(tile):
-		_floor_nodes[tile].visible = was_open
+	rebuild_terrain()
 	_burst_debris(tile, kind if kind != "" else "rubble")
 	if was_open:
 		tile_blocked.emit(tile)
 
 
 func rumble_tile(tile: Vector2i, on: bool) -> void:
-	if _wall_nodes.has(tile):
-		var node: Node3D = _wall_nodes[tile]
-		node.position.y = 0.05 if on else 0.0
-		var rock := node.get_node_or_null("Rock") as MeshInstance3D
-		if rock:
-			rock.material_override = RockFactory.material_for("unstable" if on else wall_kind(tile))
+	if wall_kind(tile) != "unstable" and wall_kind(tile) != "loose":
+		# Unstable walls keep glyph L until they collapse.
+		pass
+	if _rumble_on == on:
+		return
+	_rumble_on = on
+	rebuild_terrain()
 
 
 func _burst_debris(tile: Vector2i, kind: String) -> void:
@@ -327,7 +425,3 @@ func _spawn_pickup(tile: Vector2i, kind: String) -> void:
 	pickup.setup(kind, tile, tile_to_world(tile) + Vector3(0, 0.45, 0))
 	_pickups_root.add_child(pickup)
 	pickup_spawned.emit(pickup)
-
-
-func wall_node(tile: Vector2i) -> Node3D:
-	return _wall_nodes.get(tile, null)

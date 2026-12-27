@@ -1,28 +1,12 @@
 class_name RockFactory
 extends RefCounted
 
-## Procedural low-poly sci-fi mining meshes and materials. No imported art.
+## Procedural sci-fi mining materials, textures, and detail meshes.
 
-const VARIANTS := 5
-
-static var _rock_meshes: Dictionary = {}
-static var _floor_mesh: ArrayMesh
 static var _crystal_mesh: ArrayMesh
 static var _ore_mesh: ArrayMesh
 static var _materials: Dictionary = {}
-
-
-static func rock_mesh(kind: String, variant: int) -> ArrayMesh:
-	var key := "%s:%d" % [kind, variant % VARIANTS]
-	if not _rock_meshes.has(key):
-		_rock_meshes[key] = _make_rock(kind, variant % VARIANTS)
-	return _rock_meshes[key]
-
-
-static func floor_mesh() -> ArrayMesh:
-	if _floor_mesh == null:
-		_floor_mesh = _make_floor()
-	return _floor_mesh
+static var _textures: Dictionary = {}
 
 
 static func crystal_mesh() -> ArrayMesh:
@@ -43,33 +27,54 @@ static func material_for(kind: String) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.roughness = 0.86
 	mat.metallic = 0.0
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = true
+	mat.uv1_scale = Vector3(0.45, 0.45, 0.45)
 	match kind:
 		"loose":
-			mat.albedo_color = Color(0.62, 0.48, 0.32)
+			mat.albedo_color = Color(0.70, 0.54, 0.36)
 			mat.roughness = 0.94
+			mat.albedo_texture = _texture_for("loose")
 		"hard":
-			mat.albedo_color = Color(0.40, 0.38, 0.36)
+			mat.albedo_color = Color(0.46, 0.44, 0.42)
 			mat.roughness = 0.8
+			mat.albedo_texture = _texture_for("hard")
 		"solid":
-			mat.albedo_color = Color(0.18, 0.17, 0.18)
-			mat.roughness = 0.72
+			mat.albedo_color = Color(0.20, 0.19, 0.20)
+			mat.roughness = 0.7
+			mat.albedo_texture = _texture_for("solid")
 		"ore":
-			mat.albedo_color = Color(0.50, 0.36, 0.22)
+			mat.albedo_color = Color(0.58, 0.42, 0.26)
+			mat.albedo_texture = _texture_for("ore")
 		"crystal":
-			mat.albedo_color = Color(0.32, 0.42, 0.40)
+			mat.albedo_color = Color(0.38, 0.48, 0.46)
+			mat.albedo_texture = _texture_for("crystal")
 		"unstable":
-			mat.albedo_color = Color(0.52, 0.34, 0.24)
+			mat.albedo_color = Color(0.62, 0.38, 0.26)
+			mat.albedo_texture = _texture_for("unstable")
+			mat.emission_enabled = true
+			mat.emission = Color(0.35, 0.12, 0.05)
+			mat.emission_energy_multiplier = 0.35
 		"rubble":
-			mat.albedo_color = Color(0.40, 0.32, 0.24)
+			mat.albedo_color = Color(0.46, 0.36, 0.26)
 			mat.roughness = 0.96
-		"floor":
-			mat.albedo_color = Color(0.34, 0.27, 0.20)
+			mat.albedo_texture = _texture_for("rubble")
+		"roof":
+			mat.albedo_color = Color(0.07, 0.065, 0.06)
 			mat.roughness = 0.95
+			mat.albedo_texture = _texture_for("roof")
+			mat.uv1_triplanar = false
+		"floor":
+			mat.albedo_color = Color(0.36, 0.28, 0.20)
+			mat.roughness = 0.95
+			mat.albedo_texture = _texture_for("floor")
+			mat.uv1_triplanar = false
 		"base_floor":
-			mat.albedo_color = Color(0.28, 0.30, 0.31)
+			mat.albedo_color = Color(0.30, 0.32, 0.33)
 			mat.metallic = 0.15
 			mat.roughness = 0.7
+			mat.uv1_triplanar = false
 		"ore_vein":
 			mat.albedo_color = Color(0.78, 0.52, 0.18)
 			mat.metallic = 0.62
@@ -77,102 +82,115 @@ static func material_for(kind: String) -> StandardMaterial3D:
 			mat.emission_enabled = true
 			mat.emission = Color(0.45, 0.26, 0.06)
 			mat.emission_energy_multiplier = 0.25
+			mat.uv1_triplanar = false
 		"crystal_glow":
 			mat.albedo_color = Color(0.22, 0.78, 0.72)
 			mat.emission_enabled = true
 			mat.emission = Color(0.12, 0.72, 0.62)
 			mat.emission_energy_multiplier = 1.7
 			mat.roughness = 0.22
+			mat.uv1_triplanar = false
 		"suit":
 			mat.albedo_color = Color(0.38, 0.42, 0.36)
 			mat.roughness = 0.7
+			mat.uv1_triplanar = false
 		"suit_dark":
 			mat.albedo_color = Color(0.18, 0.20, 0.19)
 			mat.roughness = 0.65
+			mat.uv1_triplanar = false
 		"helmet":
 			mat.albedo_color = Color(0.55, 0.58, 0.52)
 			mat.metallic = 0.2
 			mat.roughness = 0.4
+			mat.uv1_triplanar = false
 		"visor":
 			mat.albedo_color = Color(0.08, 0.14, 0.16)
 			mat.metallic = 0.4
 			mat.roughness = 0.18
+			mat.uv1_triplanar = false
 		"lamp":
 			mat.albedo_color = Color(0.95, 0.88, 0.62)
 			mat.emission_enabled = true
 			mat.emission = Color(1.0, 0.86, 0.5)
 			mat.emission_energy_multiplier = 1.1
+			mat.uv1_triplanar = false
 		"prefab":
 			mat.albedo_color = Color(0.34, 0.37, 0.38)
 			mat.metallic = 0.35
 			mat.roughness = 0.48
+			mat.uv1_triplanar = false
 		"prefab_dark":
 			mat.albedo_color = Color(0.16, 0.18, 0.19)
 			mat.metallic = 0.4
 			mat.roughness = 0.5
+			mat.uv1_triplanar = false
 		"hazard":
 			mat.albedo_color = Color(0.72, 0.48, 0.16)
 			mat.roughness = 0.55
+			mat.uv1_triplanar = false
 		_:
 			mat.albedo_color = Color(0.5, 0.5, 0.5)
+			mat.uv1_triplanar = false
 	_materials[kind] = mat
 	return mat
 
 
-static func variant_for(tile: Vector2i) -> int:
-	return absi(tile.x * 19 + tile.y * 37)
+static func _texture_for(kind: String) -> Texture2D:
+	if _textures.has(kind):
+		return _textures[kind]
+	var img := Image.create(64, 64, true, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			img.set_pixel(x, y, _texel(kind, x, y))
+	img.generate_mipmaps()
+	var tex := ImageTexture.create_from_image(img)
+	_textures[kind] = tex
+	return tex
 
 
-static func yaw_for(tile: Vector2i) -> float:
-	return float(variant_for(tile) % 12) * (TAU / 12.0)
-
-
-static func _make_rock(kind: String, variant: int) -> ArrayMesh:
-	var size := Vector3(2.04, 1.68, 2.04)
-	var jitter := 0.12
-	var subdiv := 3
+static func _texel(kind: String, x: int, y: int) -> Color:
+	var n := _noise(x, y, kind.hash())
+	var n2 := _noise(x * 2, y * 2, kind.hash() + 17)
 	match kind:
 		"loose":
-			size = Vector3(2.00, 1.52, 2.00)
-			jitter = 0.20
+			var c := Color(0.55, 0.42, 0.28).lerp(Color(0.78, 0.62, 0.40), n)
+			if n2 > 0.72:
+				c = c.darkened(0.18)
+			return c
 		"hard":
-			size = Vector3(2.06, 1.82, 2.06)
-			jitter = 0.08
+			return Color(0.28, 0.27, 0.26).lerp(Color(0.50, 0.48, 0.46), n * 0.7)
 		"solid":
-			size = Vector3(2.08, 2.08, 2.08)
-			jitter = 0.05
-			subdiv = 2
-		"ore", "crystal":
-			size = Vector3(2.02, 1.70, 2.02)
-			jitter = 0.11
+			var c := Color(0.08, 0.08, 0.09).lerp(Color(0.22, 0.21, 0.22), n * 0.55)
+			if n2 > 0.8:
+				c = c.lightened(0.08)
+			return c
+		"ore":
+			var c := Color(0.40, 0.30, 0.20).lerp(Color(0.58, 0.42, 0.26), n)
+			var vein := absf(sin(float(x) * 0.35 + float(y) * 0.18 + n * 4.0))
+			if vein > 0.82:
+				c = Color(0.82, 0.55, 0.18)
+			return c
+		"crystal":
+			var c := Color(0.22, 0.30, 0.30).lerp(Color(0.34, 0.46, 0.44), n)
+			if n2 > 0.78:
+				c = Color(0.25, 0.85, 0.76)
+			return c
 		"unstable":
-			size = Vector3(2.00, 1.60, 2.00)
-			jitter = 0.16
+			return Color(0.42, 0.24, 0.16).lerp(Color(0.66, 0.40, 0.26), n)
 		"rubble":
-			size = Vector3(1.92, 0.92, 1.92)
-			jitter = 0.22
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_faceted_block(st, size, jitter, subdiv, variant * 131 + kind.hash())
-	if kind == "loose" or kind == "rubble":
-		_add_faceted_block(
-			st,
-			Vector3(0.62, 0.38, 0.54),
-			0.16,
-			2,
-			variant * 17 + 9,
-			Vector3(0.42, size.y * 0.15, -0.28)
-		)
-	st.generate_normals()
-	return st.commit()
+			return Color(0.30, 0.24, 0.18).lerp(Color(0.50, 0.38, 0.26), n)
+		"roof":
+			return Color(0.06, 0.055, 0.05).lerp(Color(0.14, 0.12, 0.11), n * 0.5)
+		"floor":
+			return Color(0.24, 0.19, 0.14).lerp(Color(0.40, 0.32, 0.22), n)
+		_:
+			return Color(0.5, 0.5, 0.5)
 
 
-static func _make_floor() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_faceted_block(st, Vector3(2.08, 0.16, 2.08), 0.012, 2, 11)
-	st.generate_normals()
-	return st.commit()
+static func _noise(x: int, y: int, seed: int) -> float:
+	var n := (x * 374761393 + y * 668265263 + seed * 1274126177) & 0x7fffffff
+	n = (n ^ (n >> 13)) * 1274126177
+	return float(n & 0x7fffffff) / 2147483647.0
 
 
 static func _make_crystal_shard() -> ArrayMesh:
@@ -189,79 +207,19 @@ static func _make_crystal_shard() -> ArrayMesh:
 	for i in 4:
 		var a: Vector3 = ring[i]
 		var b: Vector3 = ring[(i + 1) % 4]
-		_tri(st, top, a, b)
-		_tri(st, bot, b, a)
+		st.add_vertex(top)
+		st.add_vertex(a)
+		st.add_vertex(b)
+		st.add_vertex(bot)
+		st.add_vertex(b)
+		st.add_vertex(a)
 	st.generate_normals()
 	return st.commit()
 
 
 static func _make_ore_nugget() -> ArrayMesh:
+	var box := BoxMesh.new()
+	box.size = Vector3(0.28, 0.16, 0.22)
 	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_faceted_block(st, Vector3(0.28, 0.18, 0.22), 0.06, 2, 23)
-	st.generate_normals()
+	st.create_from(box, 0)
 	return st.commit()
-
-
-static func _add_faceted_block(
-	st: SurfaceTool,
-	size: Vector3,
-	jitter: float,
-	subdiv: int,
-	seed: int,
-	offset: Vector3 = Vector3.ZERO
-) -> void:
-	var hx := size.x * 0.5
-	var hy := size.y * 0.5
-	var hz := size.z * 0.5
-	for fi in 6:
-		var grid: Array[Vector3] = []
-		for iy in subdiv + 1:
-			for ix in subdiv + 1:
-				var p := _face_point(fi, float(ix) / float(subdiv), float(iy) / float(subdiv), hx, hy, hz)
-				var edge := ix == 0 or iy == 0 or ix == subdiv or iy == subdiv
-				var amp := jitter * (0.35 if edge else 1.0)
-				p += Vector3(
-					(_hash01(seed + fi * 91 + ix * 13 + iy * 7) - 0.5) * amp,
-					(_hash01(seed + fi * 53 + ix * 17 + iy * 11) - 0.5) * amp,
-					(_hash01(seed + fi * 29 + ix * 19 + iy * 5) - 0.5) * amp
-				)
-				grid.append(p + offset)
-		for iy in subdiv:
-			for ix in subdiv:
-				var i00 := iy * (subdiv + 1) + ix
-				var i10 := i00 + 1
-				var i01 := i00 + (subdiv + 1)
-				var i11 := i01 + 1
-				_tri(st, grid[i00], grid[i10], grid[i11])
-				_tri(st, grid[i00], grid[i11], grid[i01])
-
-
-static func _face_point(face: int, u: float, v: float, hx: float, hy: float, hz: float) -> Vector3:
-	var x := lerpf(-hx, hx, u)
-	var y := lerpf(-hy, hy, v)
-	var z := lerpf(-hz, hz, u)
-	match face:
-		0:
-			return Vector3(x, hy, lerpf(-hz, hz, v))
-		1:
-			return Vector3(x, -hy, lerpf(hz, -hz, v))
-		2:
-			return Vector3(x, y, -hz)
-		3:
-			return Vector3(lerpf(hx, -hx, u), y, hz)
-		4:
-			return Vector3(-hx, y, lerpf(hz, -hz, u))
-		_:
-			return Vector3(hx, y, lerpf(-hz, hz, u))
-
-
-static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
-	st.add_vertex(a)
-	st.add_vertex(b)
-	st.add_vertex(c)
-
-
-static func _hash01(n: int) -> float:
-	var x := (n * 1103515245 + 12345) & 0x7fffffff
-	return float(x) / 2147483647.0
