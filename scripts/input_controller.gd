@@ -35,7 +35,7 @@ func setup(p_cave: CaveWorld, p_camera: CameraRig, p_miners: Array[Miner], p_boa
 	board = p_board
 	hud = p_hud
 	_select_rect = ColorRect.new()
-	_select_rect.color = Color(0.4, 0.9, 0.5, 0.18)
+	_select_rect.color = Palette.with_alpha(Palette.ORANGE, 0.22)
 	_select_rect.visible = false
 	_select_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_select_rect)

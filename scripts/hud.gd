@@ -99,6 +99,7 @@ func _build() -> void:
 	_help = Label.new()
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_help.add_theme_font_size_override("font_size", 14)
+	_help.add_theme_color_override("font_color", Palette.BONE)
 	_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_help)
 
@@ -130,6 +131,8 @@ func _build() -> void:
 
 	_style_panel(top)
 	_style_panel(_win_panel)
+	_apply_retro_theme(root)
+	_style_priority_panel()
 
 
 func _stat_label() -> Label:
@@ -148,17 +151,53 @@ func _big_button(text: String, cb: Callable) -> Button:
 
 
 func _style_panel(panel: PanelContainer) -> void:
+	panel.add_theme_stylebox_override("panel", _panel_box(Palette.BLACK, Palette.ORANGE))
+
+
+func _panel_box(bg: Color, border: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.07, 0.06, 0.88)
+	sb.bg_color = Palette.with_alpha(bg, 0.92)
+	sb.border_color = border
+	sb.border_width_left = 2
+	sb.border_width_top = 2
+	sb.border_width_right = 2
+	sb.border_width_bottom = 2
 	sb.content_margin_left = 12
 	sb.content_margin_right = 12
 	sb.content_margin_top = 8
 	sb.content_margin_bottom = 8
-	sb.corner_radius_top_left = 8
-	sb.corner_radius_top_right = 8
-	sb.corner_radius_bottom_left = 8
-	sb.corner_radius_bottom_right = 8
-	panel.add_theme_stylebox_override("panel", sb)
+	return sb
+
+
+func _apply_retro_theme(root: Control) -> void:
+	_tint_tree(root)
+
+
+func _tint_tree(node: Node) -> void:
+	if node is Label:
+		var label := node as Label
+		label.add_theme_color_override("font_color", Palette.ORANGE)
+	elif node is Button:
+		var button := node as Button
+		button.add_theme_color_override("font_color", Palette.BLACK)
+		button.add_theme_color_override("font_hover_color", Palette.BLACK)
+		button.add_theme_color_override("font_pressed_color", Palette.BONE)
+		button.add_theme_stylebox_override("normal", _panel_box(Palette.ORANGE, Palette.BONE))
+		button.add_theme_stylebox_override("hover", _panel_box(Palette.AMBER, Palette.WHITE))
+		button.add_theme_stylebox_override("pressed", _panel_box(Palette.ORANGE_DIM, Palette.ORANGE))
+	for child in node.get_children():
+		_tint_tree(child)
+
+
+func _style_priority_panel() -> void:
+	var panel := PanelContainer.new()
+	panel.name = "PriorityChrome"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", _panel_box(Palette.BLACK, Palette.ORANGE))
+	var root: Control = get_child(0)
+	root.add_child(panel)
+	root.move_child(panel, _priority_box.get_index())
+
 
 
 func _refresh() -> void:
@@ -187,6 +226,7 @@ func _rebuild_priorities() -> void:
 		row.add_child(up)
 		row.add_child(down)
 		_priority_rows.add_child(row)
+	_apply_retro_theme(get_child(0))
 
 
 func _move_priority(index: int, direction: int) -> void:
@@ -213,19 +253,32 @@ func _relayout() -> void:
 	var top: Control = root.get_node("TopBar")
 	top.offset_bottom = 88 if _compact else 72
 
+	var chrome: Control = root.get_node_or_null("PriorityChrome")
 	if _compact:
 		_priority_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-		_priority_box.offset_left = 8
-		_priority_box.offset_right = -8
-		_priority_box.offset_top = -372
-		_priority_box.offset_bottom = -100
+		_priority_box.offset_left = 16
+		_priority_box.offset_right = -16
+		_priority_box.offset_top = -364
+		_priority_box.offset_bottom = -108
+		if chrome:
+			chrome.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+			chrome.offset_left = 8
+			chrome.offset_right = -8
+			chrome.offset_top = -372
+			chrome.offset_bottom = -100
 		_help.visible = false
 	else:
 		_priority_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		_priority_box.offset_left = -280
-		_priority_box.offset_right = -12
-		_priority_box.offset_top = 84
-		_priority_box.offset_bottom = 320
+		_priority_box.offset_left = -272
+		_priority_box.offset_right = -20
+		_priority_box.offset_top = 92
+		_priority_box.offset_bottom = 312
+		if chrome:
+			chrome.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			chrome.offset_left = -280
+			chrome.offset_right = -12
+			chrome.offset_top = 84
+			chrome.offset_bottom = 320
 		_help.visible = true
 		_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 		_help.offset_left = 12

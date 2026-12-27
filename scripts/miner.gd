@@ -55,6 +55,14 @@ func _build_visual() -> void:
 	_body.material_override = suit
 	add_child(_body)
 
+	var stripe := MeshInstance3D.new()
+	var stripe_mesh := BoxMesh.new()
+	stripe_mesh.size = Vector3(0.44, 0.08, 0.30)
+	stripe.mesh = stripe_mesh
+	stripe.position = Vector3(0, 0.78, 0)
+	stripe.material_override = RockFactory.material_for("hazard")
+	add_child(stripe)
+
 	var pack := MeshInstance3D.new()
 	var pack_mesh := BoxMesh.new()
 	pack_mesh.size = Vector3(0.28, 0.32, 0.14)
@@ -113,17 +121,12 @@ func _build_visual() -> void:
 	torus.ring_segments = 10
 	_ring.mesh = torus
 	_ring.position = Vector3(0, 0.06, 0)
-	var ring_mat := StandardMaterial3D.new()
-	ring_mat.albedo_color = Color(0.25, 0.85, 0.78)
-	ring_mat.emission_enabled = true
-	ring_mat.emission = Color(0.15, 0.7, 0.62)
-	ring_mat.emission_energy_multiplier = 0.45
-	_ring.material_override = ring_mat
+	_ring.material_override = RockFactory.material_for("select")
 	_ring.visible = false
 	add_child(_ring)
 
 	_light = OmniLight3D.new()
-	_light.light_color = Color(1.0, 0.90, 0.68)
+	_light.light_color = Palette.BONE
 	_light.light_energy = 1.35
 	_light.omni_range = 7.0
 	_light.shadow_enabled = false

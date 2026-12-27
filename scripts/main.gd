@@ -22,6 +22,7 @@ func _ready() -> void:
 		return
 	Game.reset_for_level(_level.win_crystals, _level.name)
 	_build_environment()
+	_apply_ps2_scale()
 	_build_world()
 	_build_camera()
 	_build_hud()
@@ -29,29 +30,50 @@ func _ready() -> void:
 	hud.box_select_toggled.connect(func(on: bool): input_controller.set_box_select_mode(on))
 	hud.rotate_pressed.connect(func(dir: int): camera_rig.rotate_step(dir))
 	hud.restart_pressed.connect(_restart)
+	_add_crt_grade()
 	_run_launch_hooks()
+
+
+func _apply_ps2_scale() -> void:
+	var vp := get_viewport()
+	vp.scaling_3d_scale = 0.7
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+
+
+func _add_crt_grade() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	layer.name = "CrtGrade"
+	add_child(layer)
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/crt_grade.gdshader")
+	rect.material = mat
+	layer.add_child(rect)
 
 
 func _build_environment() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.018, 0.016, 0.014)
+	e.background_color = Palette.VOID
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.12, 0.10, 0.08)
-	e.ambient_light_energy = 0.9
+	e.ambient_light_color = Palette.GRAY
+	e.ambient_light_energy = 0.72
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.07, 0.055, 0.04)
-	e.fog_density = 0.014
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.fog_light_color = Palette.VOID
+	e.fog_density = 0.02
+	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	e.glow_enabled = false
 	e.ssao_enabled = false
 	env.environment = e
 	add_child(env)
 
 	var fill := DirectionalLight3D.new()
-	fill.light_energy = 0.42
-	fill.light_color = Color(0.62, 0.58, 0.50)
+	fill.light_energy = 0.38
+	fill.light_color = Palette.BONE
 	fill.shadow_enabled = false
 	fill.rotation_degrees = Vector3(-50, 35, 0)
 	add_child(fill)

@@ -90,13 +90,30 @@ func _build_visual() -> void:
 	crate_mesh.size = Vector3(0.55, 0.4, 0.45)
 	crate.mesh = crate_mesh
 	crate.position = Vector3(1.45, 0.32, 0.7)
-	crate.material_override = RockFactory.material_for("suit_dark")
+	crate.material_override = RockFactory.material_for("prefab_dark")
 	add_child(crate)
+
+	var stencil := MeshInstance3D.new()
+	var stencil_mesh := BoxMesh.new()
+	stencil_mesh.size = Vector3(0.9, 0.22, 0.05)
+	stencil.mesh = stencil_mesh
+	stencil.position = Vector3(-0.55, 1.05, 1.04)
+	stencil.material_override = RockFactory.material_for("prefab_dark")
+	add_child(stencil)
+
+	for i in 3:
+		var rib := MeshInstance3D.new()
+		var rib_mesh := BoxMesh.new()
+		rib_mesh.size = Vector3(0.08, 1.2, 2.02)
+		rib.mesh = rib_mesh
+		rib.position = Vector3(-0.8 + float(i) * 0.8, 0.86, 0)
+		rib.material_override = RockFactory.material_for("prefab_dark")
+		add_child(rib)
 
 
 func _add_light() -> void:
 	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.84, 0.58)
+	light.light_color = Palette.BONE
 	light.light_energy = 2.8
 	light.omni_range = 15.0
 	light.shadow_enabled = false

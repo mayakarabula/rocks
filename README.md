@@ -2,7 +2,7 @@
 
 Working title for a modern spiritual successor to the 1999 cave-digging RTS Rock Raiders. Concept name: **Planet U, Deeper**.
 
-This repository is the first playable vertical slice: one hand-made 24×24 cave, three miners, a Tool Store, dig / collect jobs, and a crystal quota. The look is original stylized low-poly sci-fi mining. Cave walls use the same grid structure as classic cave-digging RTS maps: full-height rock from floor to a shared roof, with corner slopes carved by neighbouring tiles.
+This repository is the first playable vertical slice: one hand-made 24×24 cave, three miners, a Tool Store, dig / collect jobs, and a crystal quota. The look is PS2-era cassette futurism: worn concrete, gunmetal, bone-white suits, and hazard orange, locked to the palette in `docs/art-direction.md`. Cave walls use the same grid structure as classic cave-digging RTS maps: full-height rock from floor to a shared roof, with corner slopes carved by neighbouring tiles.
 
 The slice runs in the Godot editor and as a **single-threaded Web export** (Compatibility / WebGL 2), including phones.
 
@@ -97,8 +97,11 @@ levels/cave_01.json    Data-driven tile map
 scenes/main.tscn       Root scene
 scripts/               Gameplay (GDScript)
   game.gd              Autoload: resources, priorities, win
+  palette.gd           Shared WHITE / ORANGE / GRAY / BLACK palette
   cave_world.gd        Grid, corner-height terrain meshes, AStarGrid2D
   rock_factory.gd      Procedural rock textures, crystal, and ore meshes
+docs/art-direction.md  Palette hex values and rendering notes
+shaders/crt_grade.gdshader  Light banding, dither, and scanline grade
   miner.gd             Units, path following, dig/carry
   task_board.gd        Job queue
   camera_rig.gd        Angled RTS camera

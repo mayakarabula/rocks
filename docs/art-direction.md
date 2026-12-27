@@ -1,0 +1,28 @@
+# Art direction
+
+Rocks uses a PS2-era cassette-futurism look: chunky retro-industrial hardware, worn concrete and gunmetal, and a strict four-family palette. The source of truth in code is `scripts/palette.gd`.
+
+## Palette
+
+| Token | Hex | Role |
+| --- | --- | --- |
+| WHITE | `#F3EEE4` | UI highlights, lamp cores, crystal cores |
+| BONE | `#E8DCC4` | Miner suits, Tool Store hull, panel faces |
+| ORANGE | `#E36B12` | Hazard stripes, UI accents, crystal/ore glow |
+| ORANGE_DIM | `#A34A0C` | Worn orange, deep hazard shadow |
+| AMBER | `#C9842A` | Ore metal, warm work lights |
+| CONCRETE | `#8D8982` | Loose rock, dusty floors |
+| GRAY | `#6A6E72` | Hard rock, secondary machinery |
+| GUNMETAL | `#3E4448` | Machine frames, Tool Store trim |
+| SLATE | `#24282C` | Deep rock, recessed panels |
+| BLACK | `#0A0A0B` | Roof, UI chrome, visors |
+| VOID | `#050506` | Fog, background, cave dark |
+
+Do not introduce cyan, green, teal, or toy-plastic colours. Crystals glow orange/white. Ore reads as amber metal in gray rock.
+
+## Rendering notes
+
+- Compatibility renderer, nearest-filtered low-res textures, slight 3D downscale.
+- Distance fog fades to VOID.
+- A cheap fullscreen grade adds light colour banding and scanline hints.
+- UI is black/bone panels with orange type, square corners, and a monospace system font when the platform has one.
