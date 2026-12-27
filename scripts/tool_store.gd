@@ -11,57 +11,96 @@ func setup(world_pos: Vector3) -> void:
 
 
 func _build_visual() -> void:
-	var body := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(2.6, 1.7, 2.6)
-	body.mesh = mesh
-	body.position = Vector3(0, 0.95, 0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.18, 0.48, 0.62)
-	mat.roughness = 0.6
-	body.material_override = mat
-	add_child(body)
+	var hull_mat := RockFactory.material_for("prefab")
+	var dark := RockFactory.material_for("prefab_dark")
+	var hazard := RockFactory.material_for("hazard")
+
+	var pad := MeshInstance3D.new()
+	var pad_mesh := BoxMesh.new()
+	pad_mesh.size = Vector3(3.1, 0.12, 2.6)
+	pad.mesh = pad_mesh
+	pad.position = Vector3(0, 0.08, 0)
+	pad.material_override = dark
+	add_child(pad)
+
+	var hull := MeshInstance3D.new()
+	var hull_mesh := BoxMesh.new()
+	hull_mesh.size = Vector3(2.5, 1.45, 2.0)
+	hull.mesh = hull_mesh
+	hull.position = Vector3(0, 0.86, 0)
+	hull.material_override = hull_mat
+	add_child(hull)
 
 	var roof := MeshInstance3D.new()
 	var roof_mesh := BoxMesh.new()
-	roof_mesh.size = Vector3(2.9, 0.28, 2.9)
+	roof_mesh.size = Vector3(2.62, 0.12, 2.12)
 	roof.mesh = roof_mesh
-	roof.position = Vector3(0, 1.9, 0)
-	var roof_mat := StandardMaterial3D.new()
-	roof_mat.albedo_color = Color(0.85, 0.32, 0.18)
-	roof.material_override = roof_mat
+	roof.position = Vector3(0, 1.64, 0)
+	roof.material_override = dark
 	add_child(roof)
 
-	for sx in [-0.7, 0.7]:
-		for sz in [-0.7, 0.7]:
-			var stud := MeshInstance3D.new()
-			var cyl := CylinderMesh.new()
-			cyl.top_radius = 0.16
-			cyl.bottom_radius = 0.16
-			cyl.height = 0.16
-			stud.mesh = cyl
-			stud.position = Vector3(sx, 2.12, sz)
-			stud.material_override = roof_mat
-			add_child(stud)
+	var door := MeshInstance3D.new()
+	var door_mesh := BoxMesh.new()
+	door_mesh.size = Vector3(0.7, 1.05, 0.08)
+	door.mesh = door_mesh
+	door.position = Vector3(0, 0.68, 1.04)
+	door.material_override = dark
+	add_child(door)
 
-	var sign := MeshInstance3D.new()
-	var sign_mesh := BoxMesh.new()
-	sign_mesh.size = Vector3(1.4, 0.45, 0.12)
-	sign.mesh = sign_mesh
-	sign.position = Vector3(0, 1.35, 1.36)
-	var sign_mat := StandardMaterial3D.new()
-	sign_mat.albedo_color = Color(0.95, 0.85, 0.35)
-	sign.material_override = sign_mat
-	add_child(sign)
+	var stripe := MeshInstance3D.new()
+	var stripe_mesh := BoxMesh.new()
+	stripe_mesh.size = Vector3(2.52, 0.12, 0.06)
+	stripe.mesh = stripe_mesh
+	stripe.position = Vector3(0, 1.28, 1.04)
+	stripe.material_override = hazard
+	add_child(stripe)
+
+	var vent := MeshInstance3D.new()
+	var vent_mesh := BoxMesh.new()
+	vent_mesh.size = Vector3(0.55, 0.28, 0.08)
+	vent.mesh = vent_mesh
+	vent.position = Vector3(0.75, 1.15, 1.04)
+	vent.material_override = dark
+	add_child(vent)
+
+	var mast := MeshInstance3D.new()
+	var mast_mesh := CylinderMesh.new()
+	mast_mesh.top_radius = 0.04
+	mast_mesh.bottom_radius = 0.05
+	mast_mesh.height = 0.7
+	mast_mesh.radial_segments = 6
+	mast.mesh = mast_mesh
+	mast.position = Vector3(-0.9, 2.05, -0.6)
+	mast.material_override = hull_mat
+	add_child(mast)
+
+	var dish := MeshInstance3D.new()
+	var dish_mesh := SphereMesh.new()
+	dish_mesh.radius = 0.12
+	dish_mesh.height = 0.16
+	dish_mesh.radial_segments = 6
+	dish_mesh.rings = 3
+	dish.mesh = dish_mesh
+	dish.position = Vector3(-0.9, 2.42, -0.6)
+	dish.material_override = hazard
+	add_child(dish)
+
+	var crate := MeshInstance3D.new()
+	var crate_mesh := BoxMesh.new()
+	crate_mesh.size = Vector3(0.55, 0.4, 0.45)
+	crate.mesh = crate_mesh
+	crate.position = Vector3(1.45, 0.32, 0.7)
+	crate.material_override = RockFactory.material_for("suit_dark")
+	add_child(crate)
 
 
 func _add_light() -> void:
 	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.86, 0.62)
-	light.light_energy = 2.4
-	light.omni_range = 14.0
+	light.light_color = Color(1.0, 0.84, 0.58)
+	light.light_energy = 2.8
+	light.omni_range = 15.0
 	light.shadow_enabled = false
-	light.position = Vector3(0, 3.2, 0)
+	light.position = Vector3(0, 2.8, 0)
 	add_child(light)
 
 

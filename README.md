@@ -1,8 +1,8 @@
 # Rocks
 
-Working title for a modern spiritual successor to the 1999 cave-digging RTS. Concept name: **Planet U, Deeper**.
+Working title for a modern spiritual successor to the 1999 cave-digging RTS Rock Raiders. Concept name: **Planet U, Deeper**.
 
-This repository is the first playable vertical slice: one hand-made 24×24 cave, three miners, a Tool Store, dig / collect jobs, and a crystal quota. It is original work — no LEGO trademarks, logos, or assets.
+This repository is the first playable vertical slice: one hand-made 24×24 cave, three miners, a Tool Store, dig / collect jobs, and a crystal quota. The look is original stylized low-poly sci-fi mining — faceted rock, industrial prefabs, and glowing crystal seams.
 
 The slice runs in the Godot editor and as a **single-threaded Web export** (Compatibility / WebGL 2), including phones.
 
@@ -73,7 +73,7 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Order | Select, then tap a wall or the floor |
 | Box select | **Box select**, or long-press then drag |
 
-A direct order always overrides automation. Idle miners then pick the highest-priority reachable job from the panel (dig, collect ore, collect crystals). Reorder that list with the arrow buttons.
+A direct order always overrides automation. Idle miners then pick the highest-priority reachable job from the panel (dig, collect ore, collect crystals). Reorder that list with the Up / Dn buttons.
 
 ## Mission
 
@@ -81,10 +81,10 @@ Dig out of the starting pocket, collect ore and energy crystals, and carry them 
 
 Wall types:
 
-- Loose rock — quick to dig
-- Hard rock — slow to dig
-- Solid rock — cannot be dug
-- Ore / crystal seams — drop pickups when dug
+- Loose rock — crumbly, quick to dig
+- Hard rock — darker and denser, slow to dig
+- Solid basalt — cannot be dug
+- Ore veins and crystal seams — drop pickups when dug
 
 ## Folder structure
 
@@ -96,6 +96,7 @@ scenes/main.tscn       Root scene
 scripts/               Gameplay (GDScript)
   game.gd              Autoload: resources, priorities, win
   cave_world.gd        Grid, visuals, AStarGrid2D
+  rock_factory.gd      Procedural rock, crystal, and ore meshes
   miner.gd             Units, path following, dig/carry
   task_board.gd        Job queue
   camera_rig.gd        Angled RTS camera

@@ -36,13 +36,13 @@ func _build_environment() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.015, 0.014, 0.02)
+	e.background_color = Color(0.018, 0.016, 0.014)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.10, 0.09, 0.12)
-	e.ambient_light_energy = 0.45
+	e.ambient_light_color = Color(0.12, 0.10, 0.08)
+	e.ambient_light_energy = 0.72
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.04, 0.035, 0.05)
-	e.fog_density = 0.018
+	e.fog_light_color = Color(0.07, 0.055, 0.04)
+	e.fog_density = 0.014
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.glow_enabled = false
 	e.ssao_enabled = false
@@ -50,8 +50,8 @@ func _build_environment() -> void:
 	add_child(env)
 
 	var fill := DirectionalLight3D.new()
-	fill.light_energy = 0.18
-	fill.light_color = Color(0.55, 0.62, 0.8)
+	fill.light_energy = 0.32
+	fill.light_color = Color(0.62, 0.58, 0.50)
 	fill.shadow_enabled = false
 	fill.rotation_degrees = Vector3(-50, 35, 0)
 	add_child(fill)
@@ -161,12 +161,23 @@ func _run_launch_hooks() -> void:
 		await _run_smoke()
 	elif args.has("--demo"):
 		await _run_demo()
+	elif args.has("--vista"):
+		camera_rig.distance = 28.0
+		camera_rig.position = cave.tile_to_world(Vector2i(12, 10))
+		await _capture_screenshot(_shot_path(args, "--vista", "/tmp/rocks_vista.png"))
 	elif args.has("--screenshot"):
 		var path := "/tmp/rocks_slice.png"
 		var idx := args.find("--screenshot")
 		if idx >= 0 and idx + 1 < args.size() and not str(args[idx + 1]).begins_with("--"):
 			path = str(args[idx + 1])
 		await _capture_screenshot(path)
+
+
+func _shot_path(args: PackedStringArray, flag: String, fallback: String) -> String:
+	var idx := args.find(flag)
+	if idx >= 0 and idx + 1 < args.size() and not str(args[idx + 1]).begins_with("--"):
+		return str(args[idx + 1])
+	return fallback
 
 
 func _capture_screenshot(path: String) -> void:

@@ -4,7 +4,7 @@ extends Node3D
 var camera: Camera3D
 var yaw: float = deg_to_rad(45.0)
 var pitch: float = deg_to_rad(-52.0)
-var distance: float = 22.0
+var distance: float = 18.0
 var min_distance: float = 10.0
 var max_distance: float = 38.0
 var pan_speed: float = 18.0

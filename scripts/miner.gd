@@ -30,63 +30,104 @@ func setup(p_cave: CaveWorld, p_store: ToolStore, p_board: TaskBoard, world_pos:
 	store = p_store
 	board = p_board
 	position = world_pos + Vector3(0, 0.0, 0)
+	scale = Vector3.ONE * 1.25
 	_build_visual()
 
 
 func _build_visual() -> void:
+	var suit := RockFactory.material_for("suit")
+	var dark := RockFactory.material_for("suit_dark")
+
+	for side in [-0.12, 0.12]:
+		var leg := MeshInstance3D.new()
+		var leg_mesh := BoxMesh.new()
+		leg_mesh.size = Vector3(0.14, 0.42, 0.16)
+		leg.mesh = leg_mesh
+		leg.position = Vector3(side, 0.28, 0.0)
+		leg.material_override = dark
+		add_child(leg)
+
 	_body = MeshInstance3D.new()
 	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(0.55, 0.7, 0.4)
+	body_mesh.size = Vector3(0.42, 0.52, 0.28)
 	_body.mesh = body_mesh
-	_body.position = Vector3(0, 0.55, 0)
+	_body.position = Vector3(0, 0.72, 0)
+	_body.material_override = suit
 	add_child(_body)
 
+	var pack := MeshInstance3D.new()
+	var pack_mesh := BoxMesh.new()
+	pack_mesh.size = Vector3(0.28, 0.32, 0.14)
+	pack.mesh = pack_mesh
+	pack.position = Vector3(0, 0.74, 0.20)
+	pack.material_override = dark
+	add_child(pack)
+
+	for side in [-0.28, 0.28]:
+		var arm := MeshInstance3D.new()
+		var arm_mesh := BoxMesh.new()
+		arm_mesh.size = Vector3(0.12, 0.40, 0.12)
+		arm.mesh = arm_mesh
+		arm.position = Vector3(side, 0.70, 0.0)
+		arm.material_override = suit
+		add_child(arm)
+
 	_head = MeshInstance3D.new()
-	var head_mesh := BoxMesh.new()
-	head_mesh.size = Vector3(0.38, 0.38, 0.38)
-	_head.mesh = head_mesh
-	_head.position = Vector3(0, 1.08, 0)
+	var helm := SphereMesh.new()
+	helm.radius = 0.18
+	helm.height = 0.34
+	helm.radial_segments = 8
+	helm.rings = 4
+	_head.mesh = helm
+	_head.position = Vector3(0, 1.16, 0)
+	_head.material_override = RockFactory.material_for("helmet")
 	add_child(_head)
 
-	var helmet := MeshInstance3D.new()
-	var helm_mesh := BoxMesh.new()
-	helm_mesh.size = Vector3(0.44, 0.16, 0.44)
-	helmet.mesh = helm_mesh
-	helmet.position = Vector3(0, 1.28, 0)
-	var helm_mat := StandardMaterial3D.new()
-	helm_mat.albedo_color = Color(0.9, 0.25, 0.15)
-	helmet.material_override = helm_mat
-	add_child(helmet)
+	var visor := MeshInstance3D.new()
+	var visor_mesh := BoxMesh.new()
+	visor_mesh.size = Vector3(0.22, 0.10, 0.06)
+	visor.mesh = visor_mesh
+	visor.position = Vector3(0, 1.16, -0.15)
+	visor.material_override = RockFactory.material_for("visor")
+	add_child(visor)
+
+	var lamp := MeshInstance3D.new()
+	var lamp_mesh := BoxMesh.new()
+	lamp_mesh.size = Vector3(0.08, 0.06, 0.06)
+	lamp.mesh = lamp_mesh
+	lamp.position = Vector3(0, 1.28, -0.16)
+	lamp.material_override = RockFactory.material_for("lamp")
+	add_child(lamp)
 
 	_carry_mesh = MeshInstance3D.new()
-	var carry_box := BoxMesh.new()
-	carry_box.size = Vector3(0.28, 0.28, 0.28)
-	_carry_mesh.mesh = carry_box
-	_carry_mesh.position = Vector3(0.0, 1.45, 0.28)
+	_carry_mesh.mesh = RockFactory.ore_mesh()
+	_carry_mesh.position = Vector3(0.0, 1.02, -0.28)
 	_carry_mesh.visible = false
 	add_child(_carry_mesh)
 
 	_ring = MeshInstance3D.new()
 	var torus := TorusMesh.new()
-	torus.inner_radius = 0.38
-	torus.outer_radius = 0.5
+	torus.inner_radius = 0.36
+	torus.outer_radius = 0.46
+	torus.rings = 8
+	torus.ring_segments = 10
 	_ring.mesh = torus
-	_ring.position = Vector3(0, 0.08, 0)
+	_ring.position = Vector3(0, 0.06, 0)
 	var ring_mat := StandardMaterial3D.new()
-	ring_mat.albedo_color = Color(0.4, 1.0, 0.45)
+	ring_mat.albedo_color = Color(0.25, 0.85, 0.78)
 	ring_mat.emission_enabled = true
-	ring_mat.emission = Color(0.2, 0.8, 0.3)
-	ring_mat.emission_energy_multiplier = 0.4
+	ring_mat.emission = Color(0.15, 0.7, 0.62)
+	ring_mat.emission_energy_multiplier = 0.45
 	_ring.material_override = ring_mat
 	_ring.visible = false
 	add_child(_ring)
 
 	_light = OmniLight3D.new()
-	_light.light_color = Color(1.0, 0.92, 0.7)
-	_light.light_energy = 1.15
-	_light.omni_range = 6.5
+	_light.light_color = Color(1.0, 0.90, 0.68)
+	_light.light_energy = 1.35
+	_light.omni_range = 7.0
 	_light.shadow_enabled = false
-	_light.position = Vector3(0, 1.4, 0)
+	_light.position = Vector3(0, 1.28, -0.18)
 	add_child(_light)
 
 	_apply_selection_look()
@@ -98,9 +139,6 @@ func set_selected(value: bool) -> void:
 
 
 func _apply_selection_look() -> void:
-	var mat := BrickFactory.miner_material(selected)
-	_body.material_override = mat
-	_head.material_override = mat
 	_ring.visible = selected
 
 
@@ -222,7 +260,7 @@ func _fail_order() -> void:
 func _process(delta: float) -> void:
 	_bob += delta
 	if _body:
-		_body.position.y = 0.55 + (0.04 * sin(_bob * 8.0) if _is_walking() else 0.0)
+		_body.position.y = 0.72 + (0.03 * sin(_bob * 8.0) if _is_walking() else 0.0)
 	if Game.mission_won:
 		return
 	if _is_walking():
@@ -350,12 +388,9 @@ func _show_carry() -> void:
 	_carry_mesh.visible = carrying != ""
 	if carrying == "":
 		return
-	var mat := StandardMaterial3D.new()
 	if carrying == "ore":
-		mat.albedo_color = Color(0.95, 0.62, 0.12)
+		_carry_mesh.mesh = RockFactory.ore_mesh()
+		_carry_mesh.material_override = RockFactory.material_for("ore_vein")
 	else:
-		mat.albedo_color = Color(0.35, 0.9, 1.0)
-		mat.emission_enabled = true
-		mat.emission = Color(0.2, 0.7, 0.95)
-		mat.emission_energy_multiplier = 0.7
-	_carry_mesh.material_override = mat
+		_carry_mesh.mesh = RockFactory.crystal_mesh()
+		_carry_mesh.material_override = RockFactory.material_for("crystal_glow")

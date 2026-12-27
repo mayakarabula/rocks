@@ -14,27 +14,20 @@ func setup(p_kind: String, p_tile: Vector2i, world_pos: Vector3) -> void:
 	tile = p_tile
 	position = world_pos
 	_mesh = MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.45, 0.45, 0.45) if kind == "ore" else Vector3(0.38, 0.62, 0.38)
-	_mesh.mesh = box
-	var mat := StandardMaterial3D.new()
 	if kind == "ore":
-		mat.albedo_color = Color(0.95, 0.62, 0.12)
-		mat.metallic = 0.35
-		mat.roughness = 0.4
+		_mesh.mesh = RockFactory.ore_mesh()
+		_mesh.material_override = RockFactory.material_for("ore_vein")
+		_mesh.scale = Vector3(1.6, 1.6, 1.6)
 	else:
-		mat.albedo_color = Color(0.35, 0.9, 1.0)
-		mat.emission_enabled = true
-		mat.emission = Color(0.2, 0.7, 0.95)
-		mat.emission_energy_multiplier = 0.8
-		mat.roughness = 0.2
-	_mesh.material_override = mat
+		_mesh.mesh = RockFactory.crystal_mesh()
+		_mesh.material_override = RockFactory.material_for("crystal_glow")
+		_mesh.scale = Vector3(1.5, 1.7, 1.5)
 	add_child(_mesh)
 
 
 func _process(delta: float) -> void:
 	if _mesh:
-		_mesh.rotate_y(delta * 1.6)
+		_mesh.rotate_y(delta * 1.4)
 		_mesh.position.y = 0.08 * sin(Time.get_ticks_msec() * 0.006)
 
 
