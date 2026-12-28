@@ -19,6 +19,7 @@ Headless check:
 ```bash
 godot --headless --path . --quit
 godot --headless --path . -- --smoke
+godot --path . -- --ps2-height 270
 ```
 
 ## Play in the browser
@@ -103,7 +104,9 @@ assets/fonts/          Bundled JetBrains Mono for the HUD
   rock_factory.gd      Procedural rock textures, crystal, and ore meshes
 docs/art-direction.md  Palette hex values and rendering notes
 shaders/crt_grade.gdshader  Bayer dither, light banding, and scanline grade
+shaders/headlamp_beam.gdshader  Cheap additive headlamp cone with dithered falloff
   miner.gd             Units, path following, dig/carry
+  miner_rig.gd         Procedural miner mesh, drill, headlamp, stepped poses
   task_board.gd        Job queue
   camera_rig.gd        Angled RTS camera
   input_controller.gd  Mouse, keyboard, touch
