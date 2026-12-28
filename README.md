@@ -19,6 +19,7 @@ Headless check:
 ```bash
 godot --headless --path . --quit
 godot --headless --path . -- --smoke
+godot --path . -- --ps2-height 270
 ```
 
 ## Play in the browser
@@ -104,6 +105,7 @@ assets/fonts/          Bundled JetBrains Mono for the HUD
 docs/art-direction.md  Palette hex values and rendering notes
 shaders/crt_grade.gdshader  Bayer dither, light banding, and scanline grade
   miner.gd             Units, path following, dig/carry
+  miner_rig.gd         Procedural miner mesh, drill, headlamp, stepped poses
   task_board.gd        Job queue
   camera_rig.gd        Angled RTS camera
   input_controller.gd  Mouse, keyboard, touch

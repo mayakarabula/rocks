@@ -31,9 +31,22 @@ Keep the playable cave bright enough to separate surfaces at a glance:
 
 Hazard orange/black diagonal stripes mark the Tool Store trim, HUD panel edges, queued digs, and selected miners.
 
+## Miners
+
+Miners stay small against the cave. The silhouette is a bulky cassette-futurism worker, not a toy figure:
+
+- Grounded proportions, about 1:6 to 1:7 head-to-body, with a wide bottom-heavy coverall, thick cylindrical legs, and heavy boots.
+- Big readable shapes: rounded parka torso, a boxy backpack high on the shoulders, and a full-coverage helmet. No visible neck and no face.
+- One mining drill in the right hand. Carry pose holds crystal or ore in front of the chest.
+- Matte flat colours, no specular and no outlines. Suit blocking is desaturated hazard orange, bone, and worn orange-dim so the three miners read apart. Pants, boots, backpack, and gloves stay gunmetal, slate, or black. A small hazard-stripe band is enough.
+- A glowing helmet indicator plus one `SpotLight3D` headlamp per miner. The cone lights walls and floor as they walk. Shadows stay off for mobile and web.
+- Procedural smoothed meshes in `scripts/miner_rig.gd`, roughly 500–1500 triangles.
+- Animation is hand-keyed and sampled at 10 fps: idle, walk, dig, and carry. Readability over realism.
+
 ## Rendering notes
 
-- Compatibility renderer, nearest-filtered low-res textures, slight 3D downscale.
+- Compatibility renderer, nearest-filtered low-res textures.
+- The 3D view renders at a low internal height (`PS2_INTERNAL_HEIGHT`, default 270, so 1280×720 becomes 480×270) and upscales with `SCALING_3D_MODE_NEAREST`. Aspect is preserved on portrait phones. HUD and text stay at full window resolution. Override the height at launch with `--ps2-height 360` (or similar) when checking readability.
 - Distance fog fades to VOID.
-- A cheap fullscreen grade adds light colour banding and scanline hints. A 4×4 Bayer dither runs before the quantize so lamp falloff does not form hard concentric rings.
+- A cheap grade adds light colour banding and scanline hints on the 3D view. A 4×4 Bayer dither runs before the quantize so lamp falloff does not form hard concentric rings. The dither grid follows the low-res 3D pixels.
 - UI is chunky black panels with orange bevels, hazard-stripe headers, and bundled JetBrains Mono (`assets/fonts/`).

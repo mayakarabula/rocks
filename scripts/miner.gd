@@ -17,123 +17,37 @@ var _speed: float = 4.4
 var _dig_tile: Vector2i = Vector2i(-1, -1)
 var _dig_left: float = 0.0
 var _target_pickup: Pickup = null
-var _body: MeshInstance3D
-var _head: MeshInstance3D
-var _carry_mesh: MeshInstance3D
-var _ring: MeshInstance3D
-var _light: OmniLight3D
-var _bob: float = 0.0
+var _rig: MinerRig
+var _variant: int = 0
 
 
-func setup(p_cave: CaveWorld, p_store: ToolStore, p_board: TaskBoard, world_pos: Vector3) -> void:
+func setup(p_cave: CaveWorld, p_store: ToolStore, p_board: TaskBoard, world_pos: Vector3, variant: int = 0) -> void:
 	cave = p_cave
 	store = p_store
 	board = p_board
+	_variant = variant
 	position = world_pos + Vector3(0, 0.0, 0)
-	scale = Vector3.ONE * 1.25
+	# Keep miners small relative to the cave. Old rig used 1.25 on a taller blockout.
+	scale = Vector3.ONE * 1.12
 	_build_visual()
 
 
 func _build_visual() -> void:
-	var suit := RockFactory.material_for("suit")
-	var dark := RockFactory.material_for("suit_dark")
-
-	for side in [-0.12, 0.12]:
-		var leg := MeshInstance3D.new()
-		var leg_mesh := BoxMesh.new()
-		leg_mesh.size = Vector3(0.14, 0.42, 0.16)
-		leg.mesh = leg_mesh
-		leg.position = Vector3(side, 0.28, 0.0)
-		leg.material_override = dark
-		add_child(leg)
-
-	_body = MeshInstance3D.new()
-	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(0.42, 0.52, 0.28)
-	_body.mesh = body_mesh
-	_body.position = Vector3(0, 0.72, 0)
-	_body.material_override = suit
-	add_child(_body)
-
-	var stripe := MeshInstance3D.new()
-	var stripe_mesh := BoxMesh.new()
-	stripe_mesh.size = Vector3(0.44, 0.08, 0.30)
-	stripe.mesh = stripe_mesh
-	stripe.position = Vector3(0, 0.78, 0)
-	stripe.material_override = RockFactory.material_for("hazard")
-	add_child(stripe)
-
-	var pack := MeshInstance3D.new()
-	var pack_mesh := BoxMesh.new()
-	pack_mesh.size = Vector3(0.28, 0.32, 0.14)
-	pack.mesh = pack_mesh
-	pack.position = Vector3(0, 0.74, 0.20)
-	pack.material_override = dark
-	add_child(pack)
-
-	for side in [-0.28, 0.28]:
-		var arm := MeshInstance3D.new()
-		var arm_mesh := BoxMesh.new()
-		arm_mesh.size = Vector3(0.12, 0.40, 0.12)
-		arm.mesh = arm_mesh
-		arm.position = Vector3(side, 0.70, 0.0)
-		arm.material_override = suit
-		add_child(arm)
-
-	_head = MeshInstance3D.new()
-	var helm := SphereMesh.new()
-	helm.radius = 0.18
-	helm.height = 0.34
-	helm.radial_segments = 8
-	helm.rings = 4
-	_head.mesh = helm
-	_head.position = Vector3(0, 1.16, 0)
-	_head.material_override = RockFactory.material_for("helmet")
-	add_child(_head)
-
-	var visor := MeshInstance3D.new()
-	var visor_mesh := BoxMesh.new()
-	visor_mesh.size = Vector3(0.22, 0.10, 0.06)
-	visor.mesh = visor_mesh
-	visor.position = Vector3(0, 1.16, -0.15)
-	visor.material_override = RockFactory.material_for("visor")
-	add_child(visor)
-
-	var lamp := MeshInstance3D.new()
-	var lamp_mesh := BoxMesh.new()
-	lamp_mesh.size = Vector3(0.08, 0.06, 0.06)
-	lamp.mesh = lamp_mesh
-	lamp.position = Vector3(0, 1.28, -0.16)
-	lamp.material_override = RockFactory.material_for("lamp")
-	add_child(lamp)
-
-	_carry_mesh = MeshInstance3D.new()
-	_carry_mesh.mesh = RockFactory.ore_mesh()
-	_carry_mesh.position = Vector3(0.0, 1.02, -0.28)
-	_carry_mesh.visible = false
-	add_child(_carry_mesh)
-
-	_ring = MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.36
-	torus.outer_radius = 0.46
-	torus.rings = 8
-	torus.ring_segments = 10
-	_ring.mesh = torus
-	_ring.position = Vector3(0, 0.06, 0)
-	_ring.material_override = RockFactory.material_for("hazard")
-	_ring.visible = false
-	add_child(_ring)
-
-	_light = OmniLight3D.new()
-	_light.light_color = Palette.WHITE
-	_light.light_energy = 2.05
-	_light.omni_range = 8.5
-	_light.shadow_enabled = false
-	_light.position = Vector3(0, 1.28, -0.18)
-	add_child(_light)
-
+	_rig = MinerRig.new()
+	_rig.name = "Rig"
+	add_child(_rig)
+	_rig.build(_suit_color())
 	_apply_selection_look()
+
+
+func _suit_color() -> Color:
+	match _variant % 3:
+		0:
+			return Palette.ORANGE.lerp(Palette.CONCRETE, 0.38)
+		1:
+			return Palette.BONE
+		_:
+			return Palette.ORANGE_DIM.lerp(Palette.BONE, 0.22)
 
 
 func set_selected(value: bool) -> void:
@@ -142,7 +56,8 @@ func set_selected(value: bool) -> void:
 
 
 func _apply_selection_look() -> void:
-	_ring.visible = selected
+	if _rig:
+		_rig.set_selected(selected)
 
 
 func current_tile() -> Vector2i:
@@ -261,9 +176,8 @@ func _fail_order() -> void:
 
 
 func _process(delta: float) -> void:
-	_bob += delta
-	if _body:
-		_body.position.y = 0.72 + (0.03 * sin(_bob * 8.0) if _is_walking() else 0.0)
+	if _rig:
+		_rig.tick(delta, _pose_name())
 	if Game.mission_won:
 		return
 	if _is_walking():
@@ -277,8 +191,18 @@ func _process(delta: float) -> void:
 		State.RETURN:
 			_tick_return()
 		State.IDLE:
-			if carrying != "":
+			if carrying != "" and not player_locked:
 				_begin_return()
+
+
+func _pose_name() -> String:
+	if carrying != "":
+		return "carry"
+	if _is_walking():
+		return "walk"
+	if state == State.DIG and _dig_left > 0.0:
+		return "dig"
+	return "idle"
 
 
 func _is_walking() -> bool:
@@ -335,11 +259,11 @@ func _tick_dig(delta: float) -> void:
 		_begin_dig(_dig_tile)
 		return
 	_dig_left -= delta
-	if _body:
-		_body.rotation.x = 0.25 * sin(_bob * 14.0)
+	var wall := cave.tile_to_world(_dig_tile)
+	var face := Vector3(wall.x, global_position.y, wall.z)
+	if face.distance_to(global_position) > 0.05:
+		look_at(face, Vector3.UP)
 	if _dig_left <= 0.0:
-		if _body:
-			_body.rotation.x = 0.0
 		cave.dig_tile(_dig_tile)
 		_finish_dig_success_or_abort()
 
@@ -388,12 +312,5 @@ func _tick_return() -> void:
 
 
 func _show_carry() -> void:
-	_carry_mesh.visible = carrying != ""
-	if carrying == "":
-		return
-	if carrying == "ore":
-		_carry_mesh.mesh = RockFactory.ore_mesh()
-		_carry_mesh.material_override = RockFactory.material_for("ore_vein")
-	else:
-		_carry_mesh.mesh = RockFactory.crystal_mesh()
-		_carry_mesh.material_override = RockFactory.material_for("crystal_glow")
+	if _rig:
+		_rig.show_carry(carrying)

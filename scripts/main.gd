@@ -16,6 +16,7 @@ var _level: LevelData
 
 
 func _ready() -> void:
+	_read_ps2_height_arg()
 	_level = LevelData.load_json(LEVEL_PATH)
 	if _level == null:
 		push_error("Failed to load level")
@@ -34,15 +35,24 @@ func _ready() -> void:
 	_run_launch_hooks()
 
 
+const PS2_INTERNAL_HEIGHT := 270.0
+var ps2_internal_height := PS2_INTERNAL_HEIGHT
+
 func _apply_ps2_scale() -> void:
 	var vp := get_viewport()
-	vp.scaling_3d_scale = 0.7
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	var height := maxf(vp.get_visible_rect().size.y, 1.0)
+	# Keep aspect: 720p lands on 480x270. HUD stays at full window resolution.
+	vp.scaling_3d_scale = clampf(ps2_internal_height / height, 0.2, 1.0)
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST
+	if not vp.size_changed.is_connected(_apply_ps2_scale):
+		vp.size_changed.connect(_apply_ps2_scale)
+	_sync_grade_pixel_size()
 
 
 func _add_crt_grade() -> void:
 	var layer := CanvasLayer.new()
-	layer.layer = 20
+	# Grade the 3D view only. HUD stays on layer 10 at full resolution.
+	layer.layer = 5
 	layer.name = "CrtGrade"
 	add_child(layer)
 	var rect := ColorRect.new()
@@ -51,7 +61,21 @@ func _add_crt_grade() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/crt_grade.gdshader")
 	rect.material = mat
+	rect.name = "GradeRect"
 	layer.add_child(rect)
+	_sync_grade_pixel_size()
+
+
+func _sync_grade_pixel_size() -> void:
+	var layer := get_node_or_null("CrtGrade")
+	if layer == null:
+		return
+	var rect := layer.get_node_or_null("GradeRect") as ColorRect
+	if rect == null or rect.material == null:
+		return
+	var scale := get_viewport().scaling_3d_scale
+	var pixel := 1.0 / maxf(scale, 0.001)
+	(rect.material as ShaderMaterial).set_shader_parameter("pixel_size", pixel)
 
 
 func _build_environment() -> void:
@@ -119,7 +143,7 @@ func _build_world() -> void:
 		miner.name = "Miner%d" % (i + 1)
 		add_child(miner)
 		var offset: Vector3 = spawn_offsets[i % spawn_offsets.size()]
-		miner.setup(cave, store, board, cave.base_center() + offset)
+		miner.setup(cave, store, board, cave.base_center() + offset, i)
 		miners.append(miner)
 
 	landslide = Landslide.new()
@@ -222,6 +246,12 @@ func _run_launch_hooks() -> void:
 		camera_rig.yaw = deg_to_rad(48.0)
 		camera_rig.position = cave.base_center()
 		await _capture_screenshot(_shot_path(args, "--base", "/tmp/rocks_base.png"))
+	elif args.has("--tunnel"):
+		await _shot_tunnel(_shot_path(args, "--tunnel", "/tmp/rocks_tunnel.png"))
+	elif args.has("--digshot"):
+		await _shot_dig(_shot_path(args, "--digshot", "/tmp/rocks_dig.png"))
+	elif args.has("--carryshot"):
+		await _shot_carry(_shot_path(args, "--carryshot", "/tmp/rocks_carry.png"))
 	elif args.has("--screenshot"):
 		var path := "/tmp/rocks_slice.png"
 		var idx := args.find("--screenshot")
@@ -239,8 +269,93 @@ func _shot_path(args: PackedStringArray, flag: String, fallback: String) -> Stri
 	return fallback
 
 
-func _capture_screenshot(path: String) -> void:
-	await get_tree().create_timer(1.2).timeout
+func _read_ps2_height_arg() -> void:
+	var args := OS.get_cmdline_user_args()
+	var idx := args.find("--ps2-height")
+	if idx >= 0 and idx + 1 < args.size():
+		ps2_internal_height = clampf(float(args[idx + 1]), 120.0, 720.0)
+
+
+func _shot_tunnel(path: String) -> void:
+	_dim_for_tunnel_shot()
+	var corridor := Vector2i(11, 11)
+	camera_rig.position = cave.tile_to_world(corridor) + Vector3(-1.6, 0, 0.2)
+	camera_rig.distance = 6.6
+	camera_rig.pitch = deg_to_rad(-32.0)
+	camera_rig.yaw = deg_to_rad(38.0)
+	var spots := [Vector2i(11, 12), Vector2i(12, 11), Vector2i(10, 11)]
+	for i in miners.size():
+		miners[i].global_position = cave.tile_to_world(spots[i % spots.size()])
+		miners[i].player_locked = true
+		miners[i].order_move(Vector2i(11, 8) if i != 2 else Vector2i(12, 13))
+	await get_tree().create_timer(0.55).timeout
+	await _capture_screenshot(path, 0.2)
+
+
+func _dim_for_tunnel_shot() -> void:
+	for child in get_children():
+		if child is WorldEnvironment:
+			var env: Environment = (child as WorldEnvironment).environment
+			env.ambient_light_energy = 0.22
+			env.background_color = Palette.VOID
+		elif child is DirectionalLight3D:
+			(child as DirectionalLight3D).light_energy *= 0.18
+	if store:
+		for child in store.get_children():
+			if child is OmniLight3D:
+				(child as OmniLight3D).light_energy *= 0.15
+
+
+func _shot_dig(path: String) -> void:
+	var start := cave.world_to_tile(cave.base_center())
+	var wall := _find_nearby_diggable(start)
+	if wall.x >= 0:
+		var stand := cave.adjacent_open(wall, start)
+		if stand.x >= 0:
+			miners[0].global_position = cave.tile_to_world(stand)
+		miners[0].order_dig(wall)
+		miners[0].set_selected(true)
+		camera_rig.position = miners[0].global_position + Vector3(-0.8, 0, 0.4)
+		var face := cave.tile_to_world(wall) - miners[0].global_position
+		camera_rig.yaw = atan2(face.x, face.z) + deg_to_rad(95.0)
+	camera_rig.distance = 4.8
+	camera_rig.pitch = deg_to_rad(-22.0)
+	for i in miners.size():
+		if i > 0:
+			miners[i].player_locked = true
+			miners[i].global_position = cave.base_center() + Vector3(3.5, 0, 3.5)
+	for i in 240:
+		await get_tree().process_frame
+		if miners[0].state == Miner.State.DIG and miners[0]._dig_left > 0.45:
+			break
+	await _capture_screenshot(path, 0.15)
+
+
+func _shot_carry(path: String) -> void:
+	var hold := cave.world_to_tile(cave.base_center() + Vector3(-2.4, 0, -1.6))
+	if cave.is_blocked(hold):
+		hold = cave.nearest_open(hold)
+	miners[0].global_position = cave.tile_to_world(hold)
+	miners[0].carrying = "crystal"
+	miners[0]._show_carry()
+	miners[0].player_locked = true
+	miners[0].state = Miner.State.MOVE
+	miners[0].set_selected(true)
+	miners[0].look_at(miners[0].global_position + Vector3(0.2, 0, -1), Vector3.UP)
+	camera_rig.position = miners[0].global_position + Vector3(-0.6, 0, 0.2)
+	camera_rig.distance = 4.6
+	camera_rig.pitch = deg_to_rad(-20.0)
+	camera_rig.yaw = deg_to_rad(210.0)
+	for i in miners.size():
+		if i > 0:
+			miners[i].player_locked = true
+			miners[i].global_position = cave.base_center() + Vector3(3.5, 0, 3.5)
+	await get_tree().create_timer(0.25).timeout
+	await _capture_screenshot(path, 0.15)
+
+
+func _capture_screenshot(path: String, delay: float = 1.2) -> void:
+	await get_tree().create_timer(delay).timeout
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(path)
