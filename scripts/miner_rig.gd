@@ -18,6 +18,8 @@ var _leg_l: Node3D
 var _leg_r: Node3D
 var _tool: Node3D
 var _carry: MeshInstance3D
+var _carry_glow: OmniLight3D
+var _beam: MeshInstance3D
 var _ring: MeshInstance3D
 var _indicator: MeshInstance3D
 
@@ -57,12 +59,15 @@ func build(p_suit: Color) -> void:
 	_mesh(_torso, _box(Vector3(0.06, 0.22, 0.04)), Vector3(-0.12, 0.28, 0.10), gear)
 	_mesh(_torso, _box(Vector3(0.06, 0.22, 0.04)), Vector3(0.12, 0.28, 0.10), gear)
 
-	# Full-coverage helmet, dark visor, indicator, lamp housing.
-	_mesh(_head, _sphere(0.175), Vector3(0, 0.04, 0.0), helm, Vector3(1.05, 0.98, 1.08))
-	_mesh(_head, _box(Vector3(0.22, 0.10, 0.06)), Vector3(0, 0.02, -0.15), visor)
-	_indicator = _mesh(_head, _box(Vector3(0.05, 0.04, 0.04)), Vector3(0.10, 0.12, -0.10), RockFactory.material_for("lamp"))
-	_mesh(_head, _box(Vector3(0.08, 0.06, 0.07)), Vector3(0, 0.12, -0.16), gear)
-	_mesh(_head, _box(Vector3(0.05, 0.04, 0.03)), Vector3(0, 0.12, -0.20), RockFactory.material_for("lamp"))
+	# Full-coverage helmet: dark visor band, painted highlight, chunky lamp, hazard accent.
+	_mesh(_head, _sphere(0.178), Vector3(0, 0.04, 0.0), helm, Vector3(1.08, 0.96, 1.12))
+	_mesh(_head, _box(Vector3(0.34, 0.045, 0.30)), Vector3(0, 0.16, 0.0), RockFactory.material_for("hazard"))
+	_mesh(_head, _box(Vector3(0.30, 0.13, 0.10)), Vector3(0, 0.02, -0.16), visor)
+	_mesh(_head, _box(Vector3(0.22, 0.025, 0.03)), Vector3(0, 0.055, -0.205), _matte(Palette.CONCRETE))
+	_mesh(_head, _box(Vector3(0.14, 0.10, 0.12)), Vector3(0, 0.13, -0.18), gear)
+	_mesh(_head, _box(Vector3(0.09, 0.07, 0.05)), Vector3(0, 0.13, -0.25), _lamp_mat())
+	_indicator = _mesh(_head, _box(Vector3(0.055, 0.045, 0.045)), Vector3(0.13, 0.12, -0.12), _indicator_mat())
+	_mesh(_head, _box(Vector3(0.08, 0.04, 0.10)), Vector3(-0.12, 0.15, 0.02), _matte(Palette.ORANGE))
 
 	for arm in [_arm_l, _arm_r]:
 		_mesh(arm, _capsule(0.075, 0.28), Vector3(0, -0.14, 0), suit, Vector3(1.15, 1.0, 1.15))
@@ -86,10 +91,19 @@ func build(p_suit: Color) -> void:
 
 	_carry = MeshInstance3D.new()
 	_carry.mesh = RockFactory.crystal_mesh()
-	_carry.position = Vector3(0.0, 0.18, -0.30)
-	_carry.scale = Vector3.ONE * 0.34
+	_carry.position = Vector3(0.0, 0.20, -0.40)
+	_carry.scale = Vector3.ONE * 0.50
 	_carry.visible = false
 	_torso.add_child(_carry)
+
+	_carry_glow = OmniLight3D.new()
+	_carry_glow.light_color = Palette.ORANGE
+	_carry_glow.light_energy = 2.4
+	_carry_glow.omni_range = 2.8
+	_carry_glow.omni_attenuation = 1.1
+	_carry_glow.shadow_enabled = false
+	_carry_glow.visible = false
+	_carry.add_child(_carry_glow)
 
 	_ring = MeshInstance3D.new()
 	var torus := TorusMesh.new()
@@ -104,14 +118,23 @@ func build(p_suit: Color) -> void:
 	add_child(_ring)
 
 	headlamp = SpotLight3D.new()
-	headlamp.light_color = Palette.WHITE
-	headlamp.light_energy = 4.2
-	headlamp.spot_range = 11.0
-	headlamp.spot_angle = 34.0
-	headlamp.spot_attenuation = 0.7
+	headlamp.light_color = Palette.AMBER.lerp(Palette.WHITE, 0.35)
+	headlamp.light_energy = 8.4
+	headlamp.spot_range = 12.5
+	headlamp.spot_angle = 38.0
+	headlamp.spot_attenuation = 0.55
 	headlamp.shadow_enabled = false
-	headlamp.position = Vector3(0, 0.12, -0.18)
+	headlamp.position = Vector3(0, 0.13, -0.24)
+	headlamp.rotation_degrees = Vector3(16, 0, 0)
 	_head.add_child(headlamp)
+
+	_beam = MeshInstance3D.new()
+	_beam.mesh = _beam_mesh()
+	_beam.material_override = _beam_material()
+	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_beam.position = Vector3(0, 0.13, -0.26)
+	_beam.rotation_degrees = Vector3(16, 0, 0)
+	_head.add_child(_beam)
 
 	set_pose("idle", 0.0)
 
@@ -121,21 +144,26 @@ func set_selected(value: bool) -> void:
 	_ring.visible = value
 	# One cheap cone per miner. Shadows stay off so mobile/web stays light.
 	headlamp.shadow_enabled = false
-	headlamp.light_energy = 5.0 if value else 4.2
+	headlamp.light_energy = 9.6 if value else 8.4
 
 
 func show_carry(kind: String) -> void:
 	_carry.visible = kind != ""
+	_carry_glow.visible = kind != ""
 	if kind == "":
 		return
 	if kind == "ore":
 		_carry.mesh = RockFactory.ore_mesh()
 		_carry.material_override = RockFactory.material_for("ore_vein")
-		_carry.scale = Vector3.ONE * 0.55
+		_carry.scale = Vector3.ONE * 0.85
+		_carry_glow.light_color = Palette.AMBER
+		_carry_glow.light_energy = 1.6
 	else:
 		_carry.mesh = RockFactory.crystal_mesh()
-		_carry.material_override = RockFactory.material_for("crystal_glow")
-		_carry.scale = Vector3.ONE * 0.34
+		_carry.material_override = _carry_crystal_mat()
+		_carry.scale = Vector3.ONE * 0.50
+		_carry_glow.light_color = Palette.ORANGE
+		_carry_glow.light_energy = 2.4
 
 
 func tick(delta: float, pose: String) -> void:
@@ -231,6 +259,60 @@ func _matte(color: Color) -> StandardMaterial3D:
 	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	return mat
+
+
+func _lamp_mat() -> StandardMaterial3D:
+	var mat := _matte(Palette.WHITE)
+	mat.emission_enabled = true
+	mat.emission = Palette.AMBER.lerp(Palette.WHITE, 0.45)
+	mat.emission_energy_multiplier = 3.4
+	return mat
+
+
+func _indicator_mat() -> StandardMaterial3D:
+	var mat := _matte(Palette.ORANGE)
+	mat.emission_enabled = true
+	mat.emission = Palette.ORANGE
+	mat.emission_energy_multiplier = 2.8
+	return mat
+
+
+func _carry_crystal_mat() -> StandardMaterial3D:
+	var mat := _matte(Palette.WHITE)
+	mat.emission_enabled = true
+	mat.emission = Palette.ORANGE.lerp(Palette.WHITE, 0.35)
+	mat.emission_energy_multiplier = 4.6
+	return mat
+
+
+func _beam_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/headlamp_beam.gdshader")
+	mat.set_shader_parameter("beam_color", Palette.AMBER.lerp(Palette.WHITE, 0.28))
+	mat.set_shader_parameter("beam_strength", 0.44)
+	return mat
+
+
+func _beam_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var length := 3.6
+	var radius := 1.20
+	var segs := 8
+	var tip := Vector3(0.0, 0.0, -0.04)
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var p0 := Vector3(cos(a0) * radius, sin(a0) * radius * 0.72, -length)
+		var p1 := Vector3(cos(a1) * radius, sin(a1) * radius * 0.72, -length)
+		st.set_uv(Vector2(0.5, 0.0))
+		st.add_vertex(tip)
+		st.set_uv(Vector2(float(i) / float(segs), 1.0))
+		st.add_vertex(p0)
+		st.set_uv(Vector2(float(i + 1) / float(segs), 1.0))
+		st.add_vertex(p1)
+	st.generate_normals()
+	return st.commit()
 
 
 func _capsule(radius: float, height: float) -> CapsuleMesh:

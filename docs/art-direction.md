@@ -37,9 +37,10 @@ Miners stay small against the cave. The silhouette is a bulky cassette-futurism 
 
 - Grounded proportions, about 1:6 to 1:7 head-to-body, with a wide bottom-heavy coverall, thick cylindrical legs, and heavy boots.
 - Big readable shapes: rounded parka torso, a boxy backpack high on the shoulders, and a full-coverage helmet. No visible neck and no face.
-- One mining drill in the right hand. Carry pose holds crystal or ore in front of the chest.
+- One mining drill in the right hand. Carry pose holds a helmet-sized crystal or ore chunk in front of the chest. The crystal is strongly emissive and carries a small glow light so it reads at gameplay zoom and on a phone.
 - Matte flat colours, no specular and no outlines. Suit blocking is desaturated hazard orange, bone, and worn orange-dim so the three miners read apart. Pants, boots, backpack, and gloves stay gunmetal, slate, or black. A small hazard-stripe band is enough.
-- A glowing helmet indicator plus one `SpotLight3D` headlamp per miner. The cone lights walls and floor as they walk. Shadows stay off for mobile and web.
+- Helmets read as gear, not gray balls: a dark visor band with a painted highlight strip, a chunky glowing headlamp housing, an orange indicator, and a hazard-stripe or orange accent.
+- One warm `SpotLight3D` headlamp per miner lights the floor and walls ahead. A faint additive cone mesh with dithered falloff shows where the miner is looking. Shadows stay off for mobile and web.
 - Procedural smoothed meshes in `scripts/miner_rig.gd`, roughly 500–1500 triangles.
 - Animation is hand-keyed and sampled at 10 fps: idle, walk, dig, and carry. Readability over realism.
 

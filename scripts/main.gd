@@ -252,6 +252,8 @@ func _run_launch_hooks() -> void:
 		await _shot_dig(_shot_path(args, "--digshot", "/tmp/rocks_dig.png"))
 	elif args.has("--carryshot"):
 		await _shot_carry(_shot_path(args, "--carryshot", "/tmp/rocks_carry.png"))
+	elif args.has("--helmshot"):
+		await _shot_helmet(_shot_path(args, "--helmshot", "/tmp/rocks_helmet.png"))
 	elif args.has("--screenshot"):
 		var path := "/tmp/rocks_slice.png"
 		var idx := args.find("--screenshot")
@@ -296,10 +298,10 @@ func _dim_for_tunnel_shot() -> void:
 	for child in get_children():
 		if child is WorldEnvironment:
 			var env: Environment = (child as WorldEnvironment).environment
-			env.ambient_light_energy = 0.22
+			env.ambient_light_energy = 0.40
 			env.background_color = Palette.VOID
 		elif child is DirectionalLight3D:
-			(child as DirectionalLight3D).light_energy *= 0.18
+			(child as DirectionalLight3D).light_energy *= 0.34
 	if store:
 		for child in store.get_children():
 			if child is OmniLight3D:
@@ -342,15 +344,35 @@ func _shot_carry(path: String) -> void:
 	miners[0].state = Miner.State.MOVE
 	miners[0].set_selected(true)
 	miners[0].look_at(miners[0].global_position + Vector3(0.2, 0, -1), Vector3.UP)
-	camera_rig.position = miners[0].global_position + Vector3(-0.6, 0, 0.2)
-	camera_rig.distance = 4.6
-	camera_rig.pitch = deg_to_rad(-20.0)
-	camera_rig.yaw = deg_to_rad(210.0)
+	camera_rig.position = miners[0].global_position + Vector3(-0.2, 0, 0.1)
+	camera_rig.distance = 4.4
+	camera_rig.pitch = deg_to_rad(-18.0)
+	camera_rig.yaw = deg_to_rad(188.0)
 	for i in miners.size():
 		if i > 0:
 			miners[i].player_locked = true
 			miners[i].global_position = cave.base_center() + Vector3(3.5, 0, 3.5)
 	await get_tree().create_timer(0.25).timeout
+	await _capture_screenshot(path, 0.15)
+
+
+func _shot_helmet(path: String) -> void:
+	var tile := cave.world_to_tile(cave.base_center() + Vector3(-4.2, 0, -2.4))
+	if cave.is_blocked(tile):
+		tile = cave.nearest_open(tile)
+	miners[0].global_position = cave.tile_to_world(tile)
+	miners[0].player_locked = true
+	miners[0].set_selected(true)
+	miners[0].look_at(miners[0].global_position + Vector3(0.15, 0, 1.0), Vector3.UP)
+	for i in miners.size():
+		if i > 0:
+			miners[i].player_locked = true
+			miners[i].global_position = cave.base_center() + Vector3(4.0, 0, 4.0)
+	camera_rig.position = miners[0].global_position + Vector3(0, 0.62, 0)
+	camera_rig.distance = 2.5
+	camera_rig.pitch = deg_to_rad(-10.0)
+	camera_rig.yaw = deg_to_rad(8.0)
+	await get_tree().create_timer(0.2).timeout
 	await _capture_screenshot(path, 0.15)
 
 
