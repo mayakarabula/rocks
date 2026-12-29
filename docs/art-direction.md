@@ -56,7 +56,7 @@ Miners stay small against the cave. They are humanoid robots built to a human cr
 - Only walls that touch reachable floor can be queued or ordered. Buried or sealed walls stay unmarked.
 - Floors stay darker and quieter than the walls and miners: packed dust and gravel, sooty at the edges. Steel deck plates surround the Tool Store, darkened and sooted so the pad sits in the cave floor.
 - The Tool Store is a worn concrete-and-gunmetal shelter: panel seams, a sooty plinth, a recessed door, and hazard stripes dulled toward ORANGE_DIM. It uses the same grit material as the cave clutter.
-- Built paths are low gunmetal plates with a worn orange centre stripe. Built light pods match the tripod work lights. A marked site shows the same shape unfinished and rises as a miner constructs it.
+- Built paths use the same steel-plate language as the Tool Store deck: seams, corner bolts, and tread bars. A worn orange line runs across each plate. Built light pods match the tripod work lights. A marked site shows the same shape unfinished and rises as a miner constructs it.
 - Clutter tells the mining story: crates, drums, cable spools, gas bottles, a terminal, ore carts on rails, hand tools, hoses, spent bits, oil, and loose stone. Steel props and a cable run line the walls that face the default camera. A room gets its tripod work light only after the crew opens that cave.
 - Clutter is decoration only. Large pieces sit in corners, small ones at tile edges, and nothing but rails and a cart marks the haulage line. Placement is seeded by tile, so a level always looks the same.
 - `scripts/cave_terrain.gd` and `scripts/cave_clutter.gd` mesh the cave in 4×4-tile chunks. Digging rebuilds at most one terrain chunk and one clutter chunk per frame.

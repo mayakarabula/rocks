@@ -66,7 +66,7 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Cost | A light pod costs 3 ore. A path costs 1 ore. Ore is spent when the site is marked |
 | Construction | A miner walks to the site and builds it. Unfinished paths do not speed movement |
 | Light pods | Must stand within 3 tiles of the Tool Store or a finished light pod |
-| Paths | Miners walk about 30% faster on a finished path |
+| Paths | Steel deck plates with an orange line across. Miners walk about 30% faster on a finished path |
 
 ### Touch / phone
 
