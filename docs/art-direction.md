@@ -7,7 +7,7 @@ Rocks uses a PS2-era cassette-futurism look: chunky retro-industrial hardware, w
 | Token | Hex | Role |
 | --- | --- | --- |
 | WHITE | `#F3EEE4` | UI highlights, lamp cores, crystal cores |
-| BONE | `#E8DCC4` | Miner suits, Tool Store hull, panel faces |
+| BONE | `#E8DCC4` | Miner suits, panel faces, worn Tool Store paint |
 | ORANGE | `#E36B12` | Hazard stripes, UI accents, crystal/ore glow |
 | ORANGE_DIM | `#A34A0C` | Worn orange, deep hazard shadow |
 | AMBER | `#C9842A` | Ore metal, warm work lights |
@@ -29,7 +29,7 @@ Keep the playable cave bright enough to separate surfaces at a glance:
 - Roof and distant void: SLATE / BLACK / VOID
 - Fog uses depth fade and starts beyond the nearby chambers
 
-Hazard orange/black diagonal stripes mark the Tool Store trim, HUD panel edges, and selected miners. A queued or ordered dig is an orange outline that follows the exposed faces of that wall.
+Hazard orange/black stripes mark the Tool Store trim, HUD panel edges, and selected miners. On the store the stripes are worn and broken into short plates. A queued or ordered dig is an orange outline that follows the exposed faces of that wall.
 
 ## Miners
 
@@ -54,7 +54,8 @@ Miners stay small against the cave. They are humanoid robots built to a human cr
 - Rock and floor are cool, dark gray, so warm colours belong to miners, ore, crystals, and hazards. Props are grimy and dull for the same reason.
 - While a wall is drilled it darkens steadily toward charcoal, the way Rock Raiders showed dig progress. The outline stays on until the wall breaks.
 - Only walls that touch reachable floor can be queued or ordered. Buried or sealed walls stay unmarked.
-- Floors stay darker and quieter than the walls and miners: packed dust and gravel, sooty at the edges. Steel deck plates surround the Tool Store.
+- Floors stay darker and quieter than the walls and miners: packed dust and gravel, sooty at the edges. Steel deck plates surround the Tool Store, darkened and sooted so the pad sits in the cave floor.
+- The Tool Store is a worn concrete-and-gunmetal shelter: panel seams, a sooty plinth, a recessed door, and hazard stripes dulled toward ORANGE_DIM. It uses the same grit material as the cave clutter.
 - Built paths are low gunmetal plates with a worn orange centre stripe. Built light pods match the tripod work lights. A marked site shows the same shape unfinished and rises as a miner constructs it.
 - Clutter tells the mining story: crates, drums, cable spools, gas bottles, a terminal, ore carts on rails, hand tools, hoses, spent bits, oil, and loose stone. Steel props and a cable run line the walls that face the default camera. A room gets its tripod work light only after the crew opens that cave.
 - Clutter is decoration only. Large pieces sit in corners, small ones at tile edges, and nothing but rails and a cart marks the haulage line. Placement is seeded by tile, so a level always looks the same.

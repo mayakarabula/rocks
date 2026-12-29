@@ -1,6 +1,9 @@
 class_name ToolStore
 extends Node3D
 
+## Worn concrete-and-gunmetal shelter. Same grit as the cave clutter, so the
+## base sits in the rock instead of reading as a clean prefab box.
+
 var drop_radius: float = 2.4
 
 
@@ -11,133 +14,107 @@ func setup(world_pos: Vector3) -> void:
 
 
 func _build_visual() -> void:
-	var hull_mat := RockFactory.material_for("prefab")
-	var dark := RockFactory.material_for("prefab_dark")
-	var hazard := RockFactory.material_for("hazard")
+	var body := BodyMesh.new(41)
+	body.grime = 1.25
+	var glow := BodyMesh.new()
+	glow.grime = 0.0
 
-	var pad := MeshInstance3D.new()
-	var pad_mesh := BoxMesh.new()
-	pad_mesh.size = Vector3(3.1, 0.12, 2.6)
-	pad.mesh = pad_mesh
-	pad.position = Vector3(0, 0.08, 0)
-	pad.material_override = dark
-	add_child(pad)
+	var concrete := Palette.CONCRETE.lerp(Palette.GRAY, 0.35)
+	var hull := Palette.BONE.lerp(Palette.CONCRETE, 0.42)
+	var steel := Palette.GUNMETAL.lerp(Palette.GRAY, 0.25)
+	var worn := Palette.ORANGE_DIM.lerp(Palette.ORANGE, 0.35)
 
-	var hull := MeshInstance3D.new()
-	var hull_mesh := BoxMesh.new()
-	hull_mesh.size = Vector3(2.5, 1.45, 2.0)
-	hull.mesh = hull_mesh
-	hull.position = Vector3(0, 0.86, 0)
-	hull.material_override = hull_mat
-	add_child(hull)
+	# Skids and a sooty pad under the shelter.
+	body.box(Vector3(0, 0.05, 0), Vector3(3.15, 0.10, 2.65), Palette.SLATE, 0.55)
+	for x in [-1.15, 1.15]:
+		body.box(Vector3(x, 0.12, 0), Vector3(0.22, 0.10, 2.45), steel, 0.4)
 
-	var roof := MeshInstance3D.new()
-	var roof_mesh := BoxMesh.new()
-	roof_mesh.size = Vector3(2.62, 0.12, 2.12)
-	roof.mesh = roof_mesh
-	roof.position = Vector3(0, 1.64, 0)
-	roof.material_override = dark
-	add_child(roof)
+	# Hull: concrete shell, darker plinth, panel seams.
+	body.box(Vector3(0, 0.28, 0), Vector3(2.55, 0.28, 2.05), steel, 0.5)
+	body.box(Vector3(0, 0.92, 0), Vector3(2.42, 1.15, 1.92), hull, 0.38)
+	for x in [-0.78, 0.0, 0.78]:
+		body.box(Vector3(x, 0.92, 0), Vector3(0.06, 1.12, 1.96), steel, 0.25)
+	for z in [-0.98, 0.98]:
+		body.box(Vector3(0, 0.92, z), Vector3(2.46, 1.12, 0.05), steel, 0.3)
 
-	var door := MeshInstance3D.new()
-	var door_mesh := BoxMesh.new()
-	door_mesh.size = Vector3(0.7, 1.05, 0.08)
-	door.mesh = door_mesh
-	door.position = Vector3(0, 0.68, 1.04)
-	door.material_override = dark
-	add_child(door)
+	# Roof lip, slightly proud, with a sootier top.
+	body.box(Vector3(0, 1.56, 0), Vector3(2.68, 0.10, 2.18), steel, 0.45)
+	body.box(Vector3(0, 1.64, 0), Vector3(2.52, 0.06, 2.02), Palette.SLATE.lerp(Palette.GUNMETAL, 0.4), 0.55)
 
-	_hazard_band(Vector3(2.56, 0.22, 0.1), Vector3(0, 1.28, 1.06), hazard)
-	_hazard_band(Vector3(2.56, 0.22, 0.1), Vector3(0, 1.28, -1.06), hazard)
-	_hazard_band(Vector3(0.1, 0.22, 2.06), Vector3(1.28, 1.28, 0), hazard)
-	_hazard_band(Vector3(0.1, 0.22, 2.06), Vector3(-1.28, 1.28, 0), hazard)
-	_hazard_band(Vector3(3.18, 0.16, 0.2), Vector3(0, 0.16, 1.32), hazard)
-	_hazard_band(Vector3(3.18, 0.16, 0.2), Vector3(0, 0.16, -1.32), hazard)
-	_hazard_band(Vector3(0.2, 0.16, 2.68), Vector3(1.56, 0.16, 0), hazard)
-	_hazard_band(Vector3(0.2, 0.16, 2.68), Vector3(-1.56, 0.16, 0), hazard)
-	_hazard_band(Vector3(2.56, 0.18, 0.1), Vector3(0, 0.28, 1.06), hazard)
+	# Recessed door and a worn step.
+	body.box(Vector3(0, 0.62, 0.98), Vector3(0.78, 0.98, 0.08), Palette.SLATE, 0.35)
+	body.box(Vector3(0, 0.64, 1.03), Vector3(0.62, 0.86, 0.04), Palette.BLACK.lerp(Palette.SLATE, 0.4), 0.15)
+	body.box(Vector3(0, 0.16, 1.18), Vector3(0.9, 0.08, 0.28), steel, 0.45)
+	body.box(Vector3(0.22, 0.68, 1.06), Vector3(0.06, 0.06, 0.04), Palette.CONCRETE, 0.2)
 
-	var vent := MeshInstance3D.new()
-	var vent_mesh := BoxMesh.new()
-	vent_mesh.size = Vector3(0.55, 0.28, 0.08)
-	vent.mesh = vent_mesh
-	vent.position = Vector3(0.75, 1.15, 1.04)
-	vent.material_override = dark
-	add_child(vent)
+	_hazard_strip(body, Vector3(0, 1.28, 1.02), Vector3(2.2, 0.12, 0.04), worn)
+	_hazard_strip(body, Vector3(0, 1.28, -1.02), Vector3(2.2, 0.12, 0.04), worn)
+	_hazard_strip(body, Vector3(1.24, 1.28, 0), Vector3(0.04, 0.12, 1.7), worn)
+	_hazard_strip(body, Vector3(-1.24, 1.28, 0), Vector3(0.04, 0.12, 1.7), worn)
 
-	var mast := MeshInstance3D.new()
-	var mast_mesh := CylinderMesh.new()
-	mast_mesh.top_radius = 0.04
-	mast_mesh.bottom_radius = 0.05
-	mast_mesh.height = 0.7
-	mast_mesh.radial_segments = 6
-	mast.mesh = mast_mesh
-	mast.position = Vector3(-0.9, 2.05, -0.6)
-	mast.material_override = hull_mat
-	add_child(mast)
-
-	var dish := MeshInstance3D.new()
-	var dish_mesh := SphereMesh.new()
-	dish_mesh.radius = 0.12
-	dish_mesh.height = 0.16
-	dish_mesh.radial_segments = 6
-	dish_mesh.rings = 3
-	dish.mesh = dish_mesh
-	dish.position = Vector3(-0.9, 2.42, -0.6)
-	dish.material_override = hazard
-	add_child(dish)
-
-	var crate := MeshInstance3D.new()
-	var crate_mesh := BoxMesh.new()
-	crate_mesh.size = Vector3(0.55, 0.4, 0.45)
-	crate.mesh = crate_mesh
-	crate.position = Vector3(1.45, 0.32, 0.7)
-	crate.material_override = RockFactory.material_for("prefab_dark")
-	add_child(crate)
-
-	var stencil := MeshInstance3D.new()
-	var stencil_mesh := BoxMesh.new()
-	stencil_mesh.size = Vector3(0.9, 0.28, 0.06)
-	stencil.mesh = stencil_mesh
-	stencil.position = Vector3(-0.55, 1.02, 1.05)
-	stencil.material_override = hazard
-	add_child(stencil)
-
+	# Vent, stencil plate, and a side locker.
+	body.box(Vector3(0.72, 1.12, 1.02), Vector3(0.48, 0.22, 0.05), steel, 0.3)
 	for i in 3:
-		var rib := MeshInstance3D.new()
-		var rib_mesh := BoxMesh.new()
-		rib_mesh.size = Vector3(0.08, 1.2, 2.02)
-		rib.mesh = rib_mesh
-		rib.position = Vector3(-0.8 + float(i) * 0.8, 0.86, 0)
-		rib.material_override = RockFactory.material_for("prefab_dark")
-		add_child(rib)
+		body.box(Vector3(0.72, 1.06 + i * 0.05, 1.05), Vector3(0.40, 0.015, 0.02), Palette.BLACK, 0.1)
+	body.box(Vector3(-0.55, 1.00, 1.02), Vector3(0.72, 0.22, 0.04), worn, 0.35)
+	body.box(Vector3(1.42, 0.38, 0.55), Vector3(0.48, 0.42, 0.40), Palette.ORANGE_DIM.lerp(Palette.GUNMETAL, 0.35), 0.4)
+	body.box(Vector3(1.42, 0.52, 0.55), Vector3(0.50, 0.05, 0.42), steel, 0.3)
+
+	# Drum and a cable run off the back corner.
+	body.loft([[0.52, 0.16, 0.16, -1.42, 0.72], [0.0, 0.17, 0.17, -1.42, 0.72]], Palette.GUNMETAL.lerp(Palette.ORANGE_DIM, 0.2), 0.15, 0.55, 8, 0.0, Transform3D.IDENTITY, BodyMesh.BOTH)
+	body.tube([Vector3(-1.1, 0.2, -0.9), Vector3(-1.35, 0.04, -1.15), Vector3(-1.55, 0.03, -0.7)], 0.02, Palette.BLACK, 0.2)
+
+	# Mast and a small dish, same worn steel as the roof.
+	body.tube([Vector3(-0.85, 1.66, -0.55), Vector3(-0.85, 2.28, -0.55)], 0.025, Palette.CONCRETE, 0.25)
+	body.box(Vector3(-0.85, 2.34, -0.55), Vector3(0.16, 0.08, 0.16), worn, 0.3)
+
+	# Work lamp over the door, matching the cave tripod lights.
+	body.box(Vector3(0, 1.42, 1.08), Vector3(0.28, 0.10, 0.08), Palette.ORANGE_DIM, 0.25)
+	glow.box(Vector3(0, 1.42, 1.13), Vector3(0.20, 0.06, 0.02), Palette.AMBER.lerp(Palette.WHITE, 0.55), 0.0)
+
+	var body_mi := MeshInstance3D.new()
+	body_mi.mesh = body.commit()
+	body_mi.material_override = MinerRig.worn_material()
+	add_child(body_mi)
+	var glow_mi := MeshInstance3D.new()
+	glow_mi.mesh = glow.commit()
+	glow_mi.material_override = RockFactory.material_for("glow")
+	add_child(glow_mi)
 
 
-func _hazard_band(size: Vector3, pos: Vector3, mat: Material) -> void:
-	var band := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	band.mesh = mesh
-	band.position = pos
-	band.material_override = mat
-	add_child(band)
+func _hazard_strip(body: BodyMesh, center: Vector3, size: Vector3, worn: Color) -> void:
+	var along_x := size.x >= size.z
+	var length := size.x if along_x else size.z
+	var steps := 7
+	for i in steps:
+		var t := (float(i) + 0.5) / float(steps) - 0.5
+		var pos := center
+		var piece := size
+		if along_x:
+			pos.x += t * length
+			piece.x = length / float(steps) * 0.92
+		else:
+			pos.z += t * length
+			piece.z = length / float(steps) * 0.92
+		var color := worn if i % 2 == 0 else Palette.BLACK.lerp(Palette.SLATE, 0.3)
+		body.box(pos, piece, color, 0.28)
 
 
 func _add_light() -> void:
 	var light := OmniLight3D.new()
-	light.light_color = Palette.BONE
-	light.light_energy = 3.5
-	light.omni_range = 16.0
+	light.light_color = Palette.BONE.lerp(Palette.AMBER, 0.25)
+	light.light_energy = 2.6
+	light.omni_range = 14.0
 	light.shadow_enabled = false
-	light.position = Vector3(0, 2.9, 0)
+	light.position = Vector3(0, 2.6, 0)
 	add_child(light)
 
 	var work := OmniLight3D.new()
-	work.light_color = Palette.ORANGE
-	work.light_energy = 1.5
-	work.omni_range = 8.5
+	work.light_color = Palette.AMBER.lerp(Palette.ORANGE, 0.35)
+	work.light_energy = 1.3
+	work.omni_range = 7.5
 	work.shadow_enabled = false
-	work.position = Vector3(0, 1.7, 1.3)
+	work.position = Vector3(0, 1.45, 1.25)
 	add_child(work)
 
 
