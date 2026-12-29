@@ -38,6 +38,13 @@ var _detail_root: Node3D
 var _marker_root: Node3D
 var _queued_digs: Array[Vector2i] = []
 var _rumble_on: bool = false
+## Open tiles the crew can walk to from the base. Rebuilt when the cave changes.
+var _explored: Dictionary = {}
+## wall tile -> seam meshes and lights grown on its exposed faces
+var _seams: Dictionary = {}
+## miner -> {tile, amount}
+var _dig_notes: Dictionary = {}
+var _wear_shown: Dictionary = {}
 
 
 func setup(p_level: LevelData, pickups_root: Node3D) -> void:
@@ -51,6 +58,7 @@ func setup(p_level: LevelData, pickups_root: Node3D) -> void:
 	_marker_root.name = "DigMarkers"
 	add_child(_marker_root)
 	_build_pathfinding()
+	_refresh_explored()
 	_compute_base_center()
 	terrain = CaveTerrain.new()
 	terrain.name = "Terrain"
@@ -79,6 +87,7 @@ func _build_pathfinding() -> void:
 func _rebuild_seam_details() -> void:
 	for child in _detail_root.get_children():
 		child.queue_free()
+	_seams.clear()
 	for y in level.height:
 		for x in level.width:
 			var tile := Vector2i(x, y)
@@ -86,8 +95,11 @@ func _rebuild_seam_details() -> void:
 			if kind != "ore" and kind != "crystal":
 				continue
 			for dir in CaveTerrain.SIDES:
-				if not is_blocked(tile - dir):
-					_grow_seam(tile - dir, dir, kind)
+				var open_tile := tile - dir
+				# Sealed caves stay dark until the crew opens them.
+				if not is_blocked(open_tile) and is_explored(open_tile):
+					_grow_seam(open_tile, dir, kind)
+	_apply_seam_wear()
 
 
 ## Crystals or ore lumps set into the face that `dir` points at.
@@ -107,14 +119,15 @@ func _grow_seam(open_tile: Vector2i, dir: Vector2i, kind: String) -> void:
 		piece.basis = Basis(side, up, side.cross(up)).rotated(up, r * TAU).scaled(Vector3.ONE * (1.5 + r * 1.1 if crystal else 0.9 + r * 0.7))
 		piece.position = at - Vector3(0, 0.06, 0)
 		_detail_root.add_child(piece)
+		_remember_seam(open_tile + dir, piece)
 	# Every other face is lit: enough glow without exceeding the per-mesh light cap.
 	if (open_tile.x + open_tile.y) % 2 == 0:
 		var pos := terrain.face_point(open_tile, dir, 0.0, 0.0) + outward * 0.35
 		pos.y = 1.0
-		_add_seam_light(pos, Palette.ORANGE if crystal else Palette.AMBER, 1.5 if crystal else 0.9, 4.4)
+		_add_seam_light(pos, Palette.ORANGE if crystal else Palette.AMBER, 1.5 if crystal else 0.9, 4.4, open_tile + dir)
 
 
-func _add_seam_light(pos: Vector3, color: Color, energy: float, light_range: float) -> void:
+func _add_seam_light(pos: Vector3, color: Color, energy: float, light_range: float, wall: Vector2i) -> void:
 	var glow := OmniLight3D.new()
 	glow.light_color = color
 	glow.light_energy = energy
@@ -122,11 +135,29 @@ func _add_seam_light(pos: Vector3, color: Color, energy: float, light_range: flo
 	glow.shadow_enabled = false
 	glow.position = pos
 	_detail_root.add_child(glow)
+	_remember_seam(wall, glow)
+
+
+func _remember_seam(wall: Vector2i, node: Node) -> void:
+	if not _seams.has(wall):
+		_seams[wall] = []
+	_seams[wall].append(node)
 
 
 func set_queued_digs(tiles: Array[Vector2i]) -> void:
+	if _same_tiles(tiles, _queued_digs):
+		return
 	_queued_digs = tiles.duplicate()
 	_rebuild_dig_markers()
+
+
+func _same_tiles(a: Array[Vector2i], b: Array[Vector2i]) -> bool:
+	if a.size() != b.size():
+		return false
+	for tile in a:
+		if not b.has(tile):
+			return false
+	return true
 
 
 func _rebuild_dig_markers() -> void:
@@ -135,18 +166,74 @@ func _rebuild_dig_markers() -> void:
 	for child in _marker_root.get_children():
 		child.queue_free()
 	for tile in _queued_digs:
-		if not is_diggable(tile):
+		if not is_mineable_now(tile):
 			continue
-		# A striped frame on top of the rock, clear of the uneven surface.
-		for i in 4:
-			var bar := MeshInstance3D.new()
-			var mesh := BoxMesh.new()
-			mesh.size = Vector3(1.5, 0.10, 0.18)
-			bar.mesh = mesh
-			bar.material_override = RockFactory.material_for("hazard")
-			var turn := Basis.from_euler(Vector3(0, i * PI * 0.5, 0))
-			bar.transform = Transform3D(turn, tile_to_world(tile) + Vector3(0, ROOF_Y + 0.16, 0) + turn * Vector3(0, 0, 0.66))
-			_marker_root.add_child(bar)
+		var mesh := terrain.selection_outline(tile)
+		if mesh == null:
+			continue
+		var mark := MeshInstance3D.new()
+		mark.mesh = mesh
+		mark.material_override = RockFactory.material_for("select")
+		_marker_root.add_child(mark)
+
+
+## Called while a miner is drilling. The wall darkens with the deepest bite.
+func note_dig_progress(miner: Object, tile: Vector2i, amount: float) -> void:
+	_dig_notes[miner] = {"tile": tile, "amount": clampf(amount, 0.0, 1.0)}
+	_refresh_wear()
+
+
+func clear_dig_progress(miner: Object) -> void:
+	if not _dig_notes.has(miner):
+		return
+	_dig_notes.erase(miner)
+	_refresh_wear()
+
+
+func _refresh_wear() -> void:
+	var next: Dictionary = {}
+	for miner in _dig_notes:
+		var note: Dictionary = _dig_notes[miner]
+		var tile: Vector2i = note["tile"]
+		next[tile] = maxf(float(next.get(tile, 0.0)), float(note["amount"]))
+	for tile in _wear_shown:
+		if not next.has(tile):
+			terrain.clear_wear(tile)
+	for tile in next:
+		terrain.set_wear(tile, float(next[tile]))
+	_wear_shown = next
+	_apply_seam_wear()
+
+
+func _apply_seam_wear() -> void:
+	for wall in _seams:
+		var wear := float(_wear_shown.get(wall, 0.0))
+		var factor := lerpf(1.0, 0.26, wear)
+		for node in _seams[wall]:
+			if node is MeshInstance3D:
+				var piece := node as MeshInstance3D
+				if wear <= 0.001:
+					var kind := wall_kind(wall)
+					piece.material_override = RockFactory.material_for("crystal_glow" if kind == "crystal" else "ore_vein")
+				else:
+					var mat := StandardMaterial3D.new()
+					mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					mat.vertex_color_use_as_albedo = true
+					mat.vertex_color_is_srgb = true
+					mat.albedo_color = Color(factor, factor, factor)
+					if wall_kind(wall) != "crystal":
+						mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+						mat.albedo_color = Palette.AMBER * factor
+						mat.metallic = 0.55
+						mat.roughness = 0.28
+						mat.emission_enabled = true
+						mat.emission = Palette.ORANGE * factor
+						mat.emission_energy_multiplier = 0.95
+					piece.material_override = mat
+			elif node is OmniLight3D:
+				var glow := node as OmniLight3D
+				var base := 1.5 if wall_kind(wall) == "crystal" else 0.9
+				glow.light_energy = base * factor
 
 
 ## Steel decking laid around the Tool Store.
@@ -186,6 +273,45 @@ func is_diggable(tile: Vector2i) -> bool:
 		return false
 	var glyph := level.glyph(tile)
 	return glyph in ["#", "H", "O", "C", "L"]
+
+
+## A wall can be mined only when it touches floor the crew can already reach.
+func is_mineable_now(tile: Vector2i) -> bool:
+	if not is_diggable(tile):
+		return false
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+			Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+		var next: Vector2i = tile + d
+		if _explored.has(next):
+			return true
+	return false
+
+
+func is_explored(tile: Vector2i) -> bool:
+	return _explored.has(tile)
+
+
+func _refresh_explored() -> void:
+	_explored.clear()
+	var seeds: Array[Vector2i] = []
+	for tile in level.base_tiles:
+		if level.in_bounds(tile) and not is_blocked(tile):
+			seeds.append(tile)
+	if seeds.is_empty():
+		var fallback := Vector2i(level.width / 2, level.height / 2)
+		if level.in_bounds(fallback) and not is_blocked(fallback):
+			seeds.append(fallback)
+	var i := 0
+	while i < seeds.size():
+		var tile: Vector2i = seeds[i]
+		i += 1
+		if _explored.has(tile):
+			continue
+		_explored[tile] = true
+		for dir in CaveTerrain.SIDES:
+			var next: Vector2i = tile + dir
+			if level.in_bounds(next) and not is_blocked(next) and not _explored.has(next):
+				seeds.append(next)
 
 
 func wall_kind(tile: Vector2i) -> String:
@@ -270,6 +396,9 @@ func dig_tile(tile: Vector2i) -> void:
 	var kind := wall_kind(tile)
 	level.set_glyph(tile, ".")
 	astar.set_point_solid(tile, false)
+	_refresh_explored()
+	terrain.clear_wear(tile)
+	_wear_shown.erase(tile)
 	terrain.rebuild_around(tile)
 	clutter.on_tile_opened(tile)
 	_rebuild_seam_details()
@@ -290,6 +419,7 @@ func collapse_tile(tile: Vector2i) -> void:
 	var kind := wall_kind(tile)
 	level.set_glyph(tile, "R")
 	astar.set_point_solid(tile, true)
+	_refresh_explored()
 	_set_rumble(false)
 	terrain.rebuild_around(tile)
 	clutter.on_tile_blocked(tile)

@@ -18,7 +18,7 @@ func setup(p_cave: CaveWorld) -> void:
 
 
 func enqueue_dig(tile: Vector2i) -> void:
-	if not cave.is_diggable(tile):
+	if not cave.is_mineable_now(tile):
 		return
 	if _has_dig(tile):
 		return

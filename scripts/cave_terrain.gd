@@ -34,6 +34,12 @@ var _chunks: Dictionary = {}
 var _pending: Array[Vector2i] = []
 var _bulk := FastNoiseLite.new()
 var _chip := FastNoiseLite.new()
+## tile -> wear 0..1. Darkens that wall while it is being drilled.
+var _wear: Dictionary = {}
+## tile -> Array of {mi, start, count, base}
+var _spans: Dictionary = {}
+## chunk -> {kind: MeshInstance3D}
+var _chunk_meshes: Dictionary = {}
 
 
 func setup(p_cave: CaveWorld) -> void:
@@ -90,6 +96,7 @@ func face_point(open_tile: Vector2i, dir: Vector2i, lateral: float, depth: float
 
 
 func _rebuild_chunk(chunk: Vector2i) -> void:
+	_drop_chunk_spans(chunk)
 	if _chunks.has(chunk):
 		(_chunks[chunk] as Node3D).queue_free()
 	var root := Node3D.new()
@@ -98,16 +105,20 @@ func _rebuild_chunk(chunk: Vector2i) -> void:
 	_chunks[chunk] = root
 
 	var surfaces: Dictionary = {}
+	var pending_spans: Dictionary = {}
 	for y in range(chunk.y * CHUNK, mini((chunk.y + 1) * CHUNK, cave.level.height)):
 		for x in range(chunk.x * CHUNK, mini((chunk.x + 1) * CHUNK, cave.level.width)):
 			var tile := Vector2i(x, y)
+			var before := _surface_sizes(surfaces)
 			if not cave.is_blocked(tile):
 				_emit_floor(tile, _surface(surfaces, "base_floor" if cave.is_base_deck(tile) else "floor"))
 			elif cave.wall_kind(tile) == "rubble":
 				_emit_rubble(tile, _surface(surfaces, "rubble"))
 			else:
 				_emit_rock(tile, surfaces)
+				pending_spans[tile] = _new_spans(surfaces, before)
 
+	var meshes: Dictionary = {}
 	for kind in surfaces:
 		var surface: Surface = surfaces[kind]
 		var arrays := []
@@ -122,6 +133,26 @@ func _rebuild_chunk(chunk: Vector2i) -> void:
 		mi.mesh = mesh
 		mi.material_override = RockFactory.material_for(kind)
 		root.add_child(mi)
+		meshes[kind] = mi
+	_chunk_meshes[chunk] = meshes
+
+	for tile in pending_spans:
+		var spans: Array = []
+		for span in pending_spans[tile]:
+			var kind: String = span["kind"]
+			var mi: MeshInstance3D = meshes[kind]
+			var surface: Surface = surfaces[kind]
+			var start: int = span["start"]
+			var count: int = span["count"]
+			spans.append({
+				"mi": mi,
+				"start": start,
+				"count": count,
+				"base": surface.colors.slice(start, start + count),
+			})
+		_spans[tile] = spans
+		if _wear.has(tile):
+			_paint_wear(tile)
 
 
 func _surface(surfaces: Dictionary, kind: String) -> Surface:
@@ -311,3 +342,160 @@ func _tri(s: Surface, a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, 
 	s.normals.append_array([normal, normal, normal])
 	s.colors.append_array([ca, cb, cc])
 	s.uvs.append_array([Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)])
+
+
+func set_wear(tile: Vector2i, amount: float) -> void:
+	amount = clampf(amount, 0.0, 1.0)
+	var previous := float(_wear.get(tile, 0.0))
+	if amount <= 0.001:
+		if not _wear.has(tile):
+			return
+		_wear.erase(tile)
+		_paint_wear(tile)
+		return
+	if _wear.has(tile) and absf(amount - previous) < 0.012:
+		return
+	_wear[tile] = amount
+	_paint_wear(tile)
+
+
+func clear_wear(tile: Vector2i) -> void:
+	set_wear(tile, 0.0)
+
+
+## Orange ribbon that follows the exposed faces of this wall.
+func selection_outline(tile: Vector2i) -> ArrayMesh:
+	var surface := Surface.new()
+	var size := cave.tile_size
+	var half := size * 0.5
+	var center := cave.tile_to_world(tile)
+	var drew := false
+	for dir in SIDES:
+		if cave.is_blocked(tile + dir):
+			continue
+		drew = true
+		_outline_face(surface, center, dir, half)
+	if not drew:
+		_outline_roof(surface, tile)
+	if surface.vertices.is_empty():
+		return null
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = surface.vertices
+	arrays[Mesh.ARRAY_NORMAL] = surface.normals
+	arrays[Mesh.ARRAY_COLOR] = surface.colors
+	arrays[Mesh.ARRAY_TEX_UV] = surface.uvs
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _outline_face(surface: Surface, center: Vector3, dir: Vector2i, half: float) -> void:
+	var outward := Vector3(dir.x, 0, dir.y)
+	var along := Vector3(-dir.y, 0, dir.x)
+	var steps := 8
+	var foot: Array[Vector3] = []
+	var crest: Array[Vector3] = []
+	# Chip noise pushes the rock out by about 0.24, so the ribbon sits in front of that.
+	var clear := 0.18
+	for i in steps + 1:
+		var lateral := lerpf(-1.0, 1.0, float(i) / float(steps))
+		var edge := center + outward * half + along * lateral * half
+		var foot_p := edge + outward * clear
+		foot_p.y = _height(edge, 0.04) + 0.02
+		foot.append(foot_p)
+		var crest_src := edge - outward * 0.92
+		var crest_p := crest_src + outward * clear
+		crest_p.y = minf(_height(crest_src, 0.92), CaveWorld.ROOF_Y) + 0.03
+		crest.append(crest_p)
+	_ribbon(surface, foot, outward, 0.09)
+	_ribbon(surface, crest, outward, 0.09)
+	_ribbon(surface, [foot[0], crest[0]], outward, 0.085)
+	_ribbon(surface, [foot[steps], crest[steps]], outward, 0.085)
+
+
+func _outline_roof(surface: Surface, tile: Vector2i) -> void:
+	var size := cave.tile_size
+	var origin := Vector3(tile.x * size, CaveWorld.ROOF_Y + 0.04, tile.y * size)
+	var corners := [
+		origin,
+		origin + Vector3(size, 0, 0),
+		origin + Vector3(size, 0, size),
+		origin + Vector3(0, 0, size),
+		origin,
+	]
+	_ribbon(surface, corners, Vector3.UP, 0.08)
+
+
+func _ribbon(surface: Surface, points: Array, facing: Vector3, width: float) -> void:
+	if points.size() < 2:
+		return
+	for i in points.size() - 1:
+		var a: Vector3 = points[i]
+		var b: Vector3 = points[i + 1]
+		var tangent := b - a
+		if tangent.length() < 0.001:
+			continue
+		tangent = tangent.normalized()
+		var side := tangent.cross(facing)
+		if side.length() < 0.001:
+			side = tangent.cross(Vector3.UP)
+		side = side.normalized() * width
+		var lift := facing.normalized() * 0.012
+		_quad(surface, a - side + lift, b - side + lift, b + side + lift, a + side + lift,
+			Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE)
+
+
+func _surface_sizes(surfaces: Dictionary) -> Dictionary:
+	var sizes := {}
+	for kind in surfaces:
+		sizes[kind] = (surfaces[kind] as Surface).vertices.size()
+	return sizes
+
+
+func _new_spans(surfaces: Dictionary, before: Dictionary) -> Array:
+	var spans: Array = []
+	for kind in surfaces:
+		var start := int(before.get(kind, 0))
+		var count := (surfaces[kind] as Surface).vertices.size() - start
+		if count > 0:
+			spans.append({"kind": kind, "start": start, "count": count})
+	return spans
+
+
+func _drop_chunk_spans(chunk: Vector2i) -> void:
+	var drop: Array[Vector2i] = []
+	for tile in _spans:
+		if tile / CHUNK == chunk:
+			drop.append(tile)
+	for tile in drop:
+		_spans.erase(tile)
+	_chunk_meshes.erase(chunk)
+
+
+func _paint_wear(tile: Vector2i) -> void:
+	if not _spans.has(tile):
+		return
+	var wear := float(_wear.get(tile, 0.0))
+	# Rock Raiders walls sink toward black as the drill bites through.
+	var factor := lerpf(1.0, 0.26, wear)
+	var dirty: Dictionary = {}
+	for span in _spans[tile]:
+		var mi: MeshInstance3D = span["mi"]
+		if mi == null or not is_instance_valid(mi) or mi.mesh == null:
+			continue
+		if not dirty.has(mi):
+			dirty[mi] = (mi.mesh as ArrayMesh).surface_get_arrays(0)
+		var arrays: Array = dirty[mi]
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var base: PackedColorArray = span["base"]
+		var start: int = span["start"]
+		for i in base.size():
+			var c: Color = base[i]
+			colors[start + i] = Color(c.r * factor, c.g * factor, c.b * factor, c.a)
+		arrays[Mesh.ARRAY_COLOR] = colors
+		dirty[mi] = arrays
+	for mi in dirty:
+		var rebuilt := ArrayMesh.new()
+		rebuilt.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dirty[mi])
+		(mi as MeshInstance3D).mesh = rebuilt

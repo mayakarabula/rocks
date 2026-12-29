@@ -218,6 +218,9 @@ func _handle_command(screen_pos: Vector2) -> void:
 	if tile.x < 0:
 		return
 	if cave.is_diggable(tile):
+		if not cave.is_mineable_now(tile):
+			Game.show_toast("That wall cannot be mined yet")
+			return
 		if selected.is_empty():
 			board.enqueue_dig(tile)
 			Game.show_toast("Dig queued")

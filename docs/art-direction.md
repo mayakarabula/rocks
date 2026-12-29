@@ -29,7 +29,7 @@ Keep the playable cave bright enough to separate surfaces at a glance:
 - Roof and distant void: SLATE / BLACK / VOID
 - Fog uses depth fade and starts beyond the nearby chambers
 
-Hazard orange/black diagonal stripes mark the Tool Store trim, HUD panel edges, queued digs, and selected miners.
+Hazard orange/black diagonal stripes mark the Tool Store trim, HUD panel edges, and selected miners. A queued or ordered dig is an orange outline that follows the exposed faces of that wall.
 
 ## Miners
 
@@ -52,8 +52,10 @@ Miners stay small against the cave. They are humanoid robots built to a human cr
 - Walls are cut rock: a steep lower face, a ledge, then an upper face up to the dark roof. Each facet has its own shade, with soot at the foot. Rock behind the crest always uses the roof material, so only the face says what the wall is made of.
 - Each wall type has its own cracks and tones. Ore shows amber veins, crystal walls show glowing cracks, and unstable rock is orange and pulses before it falls.
 - Rock and floor are cool, dark gray, so warm colours belong to miners, ore, crystals, and hazards. Props are grimy and dull for the same reason.
+- While a wall is drilled it darkens steadily toward charcoal, the way Rock Raiders showed dig progress. The outline stays on until the wall breaks.
+- Only walls that touch reachable floor can be queued or ordered. Buried or sealed walls stay unmarked.
 - Floors stay darker and quieter than the walls and miners: packed dust and gravel, sooty at the edges. Steel deck plates surround the Tool Store.
-- Clutter tells the mining story: crates, drums, cable spools, gas bottles, a terminal, ore carts on rails, hand tools, hoses, spent bits, oil, and loose stone. Steel props and a cable run line the walls that face the default camera, and each room has one tripod work light.
+- Clutter tells the mining story: crates, drums, cable spools, gas bottles, a terminal, ore carts on rails, hand tools, hoses, spent bits, oil, and loose stone. Steel props and a cable run line the walls that face the default camera. A room gets its tripod work light only after the crew opens that cave.
 - Clutter is decoration only. Large pieces sit in corners, small ones at tile edges, and nothing but rails and a cart marks the haulage line. Placement is seeded by tile, so a level always looks the same.
 - `scripts/cave_terrain.gd` and `scripts/cave_clutter.gd` mesh the cave in 4×4-tile chunks. Digging rebuilds at most one terrain chunk and one clutter chunk per frame.
 

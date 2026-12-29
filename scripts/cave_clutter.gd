@@ -17,6 +17,8 @@ var terrain: CaveTerrain
 var _items: Dictionary = {}
 var _chunks: Dictionary = {}
 var _pending: Array[Vector2i] = []
+## Work lights wait here until their room is opened. Each entry is a corner tile.
+var _waiting_lights: Array[Vector2i] = []
 
 const OIL := Palette.SLATE
 const NO_SUPPORT := Vector2i(-1, -1)
@@ -45,6 +47,7 @@ func on_tile_opened(tile: Vector2i) -> void:
 		_add(tile, "stones", _side_spot(tile, 4), 5)
 	elif roll < 0.42:
 		_add(tile, "bits", _side_spot(tile, 4), 5)
+	_light_explored_rooms()
 	_refresh(tile)
 
 
@@ -84,7 +87,12 @@ func _dress_rooms() -> void:
 					corners.append(tile)
 			# The back corner comes first, so its work light faces the default camera.
 			corners.sort_custom(func(a, b): return _corner_rank(a) < _corner_rank(b))
+			var explored := _room_explored(room)
 			for i in corners.size():
+				# The first corner is kept for the work light, which waits until the room is opened.
+				if i == 0 and not explored:
+					_waiting_lights.append(corners[i])
+					continue
 				var kind := "work_light"
 				if i > 0:
 					kind = BIG[big_index % BIG.size()]
@@ -191,6 +199,27 @@ func _corner_dir(tile: Vector2i) -> Vector2i:
 		if cave.is_blocked(tile + Vector2i(dir.x, 0)) and cave.is_blocked(tile + Vector2i(0, dir.y)):
 			return dir
 	return Vector2i.ZERO
+
+
+func _room_explored(room: Array[Vector2i]) -> bool:
+	for tile in room:
+		if cave.is_explored(tile):
+			return true
+	return false
+
+
+## Work lights appear only after the crew opens that cave.
+func _light_explored_rooms() -> void:
+	var still_waiting: Array[Vector2i] = []
+	for corner in _waiting_lights:
+		if not cave.is_explored(corner):
+			still_waiting.append(corner)
+			continue
+		var dir := _corner_dir(corner)
+		var spot := Vector3(dir.x, 0, dir.y) * 0.52
+		_add(corner, "work_light", spot, 2, atan2(-dir.x, -dir.y) + (_rand(corner, 6) - 0.5) * 0.5)
+		_refresh(corner)
+	_waiting_lights = still_waiting
 
 
 func _flood(start: Vector2i, seen: Dictionary) -> Array[Vector2i]:
