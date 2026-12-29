@@ -30,6 +30,9 @@ const FOREARM := 0.225
 const GRIP_REAR := Vector3(0.0, -0.055, 0.02)
 const GRIP_FORE := Vector3(-0.045, -0.02, -0.185)
 
+## Render layer lit by the miner-only key light in main.gd.
+const KEY_LIGHT_LAYER := 2
+
 var suit_color: Color = Palette.BONE
 var headlamp: SpotLight3D
 var triangle_count: int = 0
@@ -55,12 +58,13 @@ var _anim_frame: int = -1
 var _pose: String = "idle"
 
 static var _grit_texture: Texture2D
+static var _worn: StandardMaterial3D
 
 
 func build(p_suit: Color, seed_value: int = 0) -> void:
 	suit_color = p_suit
 	_seed = seed_value
-	_plate = _plate_material()
+	_plate = worn_material()
 
 	_hips = _pivot("Hips", Vector3(0, HIP_Y, 0))
 	_torso = _pivot("Torso", Vector3(0, 0.06, 0), _hips)
@@ -107,8 +111,8 @@ func show_carry(kind: String) -> void:
 		_carry_glow.light_color = Palette.AMBER
 		_carry_glow.light_energy = 0.8
 	else:
-		_carry.mesh = _crystal_cluster()
-		_carry.material_override = _crystal_material()
+		_carry.mesh = RockFactory.crystal_mesh()
+		_carry.material_override = RockFactory.material_for("crystal_glow")
 		_carry.scale = Vector3.ONE
 		_carry_glow.light_color = Palette.ORANGE
 		_carry_glow.light_energy = 0.8
@@ -266,7 +270,7 @@ func _bone_basis(along: Vector3, hinge: Vector3) -> Basis:
 
 
 func _build_pelvis() -> void:
-	var m := BodyMesh.new(_seed + 1)
+	var m := _body(1)
 	m.loft([
 		[0.050, 0.120, 0.090, 0, 0],
 		[-0.030, 0.138, 0.104, 0, 0.004],
@@ -279,7 +283,7 @@ func _build_pelvis() -> void:
 
 
 func _build_torso() -> void:
-	var m := BodyMesh.new(_seed + 2)
+	var m := _body(2)
 	# Ribbed waist: dark bellows that leave a clear gap between chest and hips.
 	m.loft([
 		[0.190, 0.098, 0.078, 0, 0],
@@ -322,15 +326,16 @@ func _build_torso() -> void:
 
 
 func _build_pack() -> void:
-	var m := BodyMesh.new(_seed + 3)
-	var canvas := Palette.GUNMETAL.lerp(Palette.CONCRETE, 0.18)
+	var m := _body(3)
+	# Seen from above, pack and helmet are most of a miner, so both wear its colour.
+	var canvas := suit_color.darkened(0.12)
 	m.loft([
 		[0.440, 0.124, 0.080, 0, 0.190],
 		[0.280, 0.138, 0.094, 0, 0.202],
 		[0.080, 0.146, 0.100, 0, 0.208],
 		[-0.020, 0.105, 0.068, 0, 0.190],
 	], canvas, 0.05, 0.45, 8, 0.45)
-	m.loft([[0.510, 0.098, 0.064, 0, 0.186], [0.480, 0.142, 0.096, 0, 0.192], [0.420, 0.146, 0.102, 0, 0.198]], Palette.SLATE, 0.1, 0.3, 8, 0.45, Transform3D.IDENTITY, BodyMesh.TOP)
+	m.loft([[0.510, 0.098, 0.064, 0, 0.186], [0.480, 0.142, 0.096, 0, 0.192], [0.420, 0.146, 0.102, 0, 0.198]], suit_color, 0.1, 0.3, 8, 0.45, Transform3D.IDENTITY, BodyMesh.TOP)
 	m.box(Vector3(0, 0.150, 0.314), Vector3(0.165, 0.150, 0.040), canvas.darkened(0.2), 0.3)
 	# Power cell slung underneath, coolant bottle on the left flank.
 	var across := Transform3D(Basis.from_euler(Vector3(0, 0, PI * 0.5)), Vector3(0, -0.062, 0.195))
@@ -347,8 +352,8 @@ func _build_pack() -> void:
 
 
 func _build_head() -> void:
-	var m := BodyMesh.new(_seed + 4)
-	var shell := Palette.CONCRETE.lerp(suit_color, 0.30)
+	var m := _body(4)
+	var shell := suit_color
 	var skull := Palette.CONCRETE.lerp(Palette.GRAY, 0.35)
 	# Cast head with a narrower jaw block.
 	m.loft([
@@ -372,7 +377,7 @@ func _build_head() -> void:
 		[0.154, 0.112, 0.132, 0, 0.0],
 	], shell, 0.0, 0.40, 10, 0.0, Transform3D.IDENTITY, BodyMesh.TOP)
 	m.loft([[0.164, 0.110, 0.132, 0, -0.006], [0.144, 0.126, 0.160, 0, -0.014]], shell.darkened(0.25), 0.1, 0.4, 10)
-	m.strap([Vector3(0, 0.170, 0.136), Vector3(0, 0.228, 0.108), Vector3(0, 0.262, 0.045), Vector3(0, 0.262, -0.040), Vector3(0, 0.222, -0.112)], 0.034, Palette.ORANGE, 0.35)
+	m.strap([Vector3(0, 0.170, 0.136), Vector3(0, 0.228, 0.108), Vector3(0, 0.262, 0.045), Vector3(0, 0.262, -0.040), Vector3(0, 0.222, -0.112)], 0.034, Palette.SLATE, 0.2)
 	m.box(Vector3(0, 0.196, -0.128), Vector3(0.064, 0.054, 0.044), Palette.SLATE, 0.0)
 	m.box(Vector3(0, 0.184, 0.132), Vector3(0.066, 0.048, 0.036), Palette.SLATE, 0.0)
 	_attach(_head, m)
@@ -389,7 +394,7 @@ func _build_head() -> void:
 
 func _build_arm(i: int) -> void:
 	var side := -1.0 if i == 0 else 1.0
-	var upper := BodyMesh.new(_seed + 10 + i)
+	var upper := _body(10 + i)
 	# Shoulder cap over a thin actuator, so the frame shows above the elbow.
 	upper.loft([
 		[0.062, 0.034, 0.040, -0.004 * side, 0],
@@ -401,7 +406,7 @@ func _build_arm(i: int) -> void:
 	upper.loft([[0.054, 0.046, 0.046, 0, 0], [-0.054, 0.046, 0.046, 0, 0]], Palette.GRAY, 0.1, 0.1, 7, 0.0, Transform3D(_along_x().basis, Vector3(0, -UPPER_ARM, 0)), BodyMesh.BOTH)
 	_attach(_arms[i], upper)
 
-	var lower := BodyMesh.new(_seed + 14 + i)
+	var lower := _body(14 + i)
 	lower.loft([
 		[-0.030, 0.042, 0.044, 0, 0],
 		[-0.060, 0.056, 0.060, 0, 0],
@@ -418,7 +423,7 @@ func _build_arm(i: int) -> void:
 
 func _build_leg(i: int) -> void:
 	var side := -1.0 if i == 0 else 1.0
-	var thigh := BodyMesh.new(_seed + 20 + i)
+	var thigh := _body(20 + i)
 	thigh.loft([[0.020, 0.050, 0.054, 0, 0], [-0.300, 0.040, 0.042, 0, 0]], _frame_color(), 0.1, 0.35, 6)
 	# Outer thigh plate, leaving the frame exposed above the knee.
 	thigh.loft([
@@ -430,7 +435,7 @@ func _build_leg(i: int) -> void:
 	thigh.loft([[0.060, 0.056, 0.056, 0, 0], [-0.060, 0.056, 0.056, 0, 0]], Palette.GRAY, 0.15, 0.15, 8, 0.0, Transform3D(_along_x().basis, Vector3(0, -THIGH, 0)), BodyMesh.BOTH)
 	_attach(_legs[i], thigh)
 
-	var shin := BodyMesh.new(_seed + 24 + i)
+	var shin := _body(24 + i)
 	shin.loft([[-0.020, 0.036, 0.038, 0, 0], [-0.300, 0.032, 0.034, 0, 0]], _frame_color(), 0.2, 0.4, 6)
 	# Shin guard flares over the ankle; dirtiest part of the machine.
 	shin.loft([
@@ -442,7 +447,7 @@ func _build_leg(i: int) -> void:
 	shin.box(Vector3(0, 0.004, -0.060), Vector3(0.070, 0.078, 0.022), Palette.GRAY, 0.3)
 	_attach(_shins[i], shin)
 
-	var boot := BodyMesh.new(_seed + 28 + i)
+	var boot := _body(28 + i)
 	# Lofted heel to toe along Z: a cast foot with a separate toe cap.
 	boot.loft([
 		[0.074, 0.040, 0.036, 0, 0.026],
@@ -460,7 +465,7 @@ func _build_leg(i: int) -> void:
 
 
 func _build_drill() -> void:
-	var m := BodyMesh.new(_seed + 40)
+	var m := _body(40)
 	m.loft([
 		[0.050, 0.036, 0.040, 0, 0],
 		[-0.150, 0.048, 0.054, 0, 0],
@@ -557,6 +562,12 @@ func _lens(radius: float) -> CylinderMesh:
 	return lens
 
 
+func _body(salt: int) -> BodyMesh:
+	var body := BodyMesh.new(_seed + salt)
+	body.grime = 0.45
+	return body
+
+
 func _pivot(node_name: String, pos: Vector3, parent: Node3D = null) -> Node3D:
 	var node := Node3D.new()
 	node.name = node_name
@@ -576,11 +587,12 @@ func _add_mesh(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material, rot_deg 
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
 	mi.material_override = mat
+	mi.layers = 1 | KEY_LIGHT_LAYER
 	parent.add_child(mi)
 	return mi
 
 
-func _matte(color: Color) -> StandardMaterial3D:
+static func _matte(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.roughness = 1.0
@@ -590,14 +602,16 @@ func _matte(color: Color) -> StandardMaterial3D:
 	return mat
 
 
-func _plate_material() -> StandardMaterial3D:
-	var mat := _matte(Color.WHITE)
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.albedo_texture = _grit()
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE * 2.6
-	return mat
+## Vertex-coloured, scuffed surface shared by miners and cave clutter.
+static func worn_material() -> StandardMaterial3D:
+	if _worn == null:
+		_worn = _matte(Color.WHITE)
+		_worn.vertex_color_use_as_albedo = true
+		_worn.vertex_color_is_srgb = true
+		_worn.albedo_texture = _grit()
+		_worn.uv1_triplanar = true
+		_worn.uv1_scale = Vector3.ONE * 2.6
+	return _worn
 
 
 ## Worn paint, multiplied over the vertex colours: soot, rust blooms and scratches.
@@ -645,51 +659,6 @@ func _glow_material(color: Color, energy: float) -> StandardMaterial3D:
 	mat.emission = color
 	mat.emission_energy_multiplier = energy
 	return mat
-
-
-func _crystal_material() -> StandardMaterial3D:
-	var mat := _matte(Color.WHITE)
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	return mat
-
-
-## Helmet-sized cluster. Facets carry their own orange-to-white tones, so it
-## glows without clipping to a flat white blob.
-func _crystal_cluster() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tones := [
-		Palette.ORANGE,
-		Palette.ORANGE.lerp(Palette.WHITE, 0.62),
-		Palette.ORANGE.lerp(Palette.AMBER, 0.6),
-		Palette.ORANGE.lerp(Palette.WHITE, 0.32),
-		Palette.ORANGE_DIM.lerp(Palette.ORANGE, 0.45),
-	]
-	var shards := [
-		[Vector3(0, -0.02, 0), Vector3(0, 0, 0.10), 0.095, 0.27],
-		[Vector3(-0.06, -0.03, -0.01), Vector3(0.1, 0, 0.62), 0.062, 0.19],
-		[Vector3(0.06, -0.03, -0.02), Vector3(-0.2, 0, -0.55), 0.068, 0.20],
-	]
-	for shard in shards:
-		var xform := Transform3D(Basis.from_euler(shard[1]), shard[0])
-		var radius: float = shard[2]
-		var height: float = shard[3]
-		for i in 5:
-			var a := Vector3(cos(TAU * i / 5.0), 0, sin(TAU * i / 5.0)) * radius
-			var b := Vector3(cos(TAU * (i + 1) / 5.0), 0, sin(TAU * (i + 1) / 5.0)) * radius
-			var shoulder := Vector3(0, height * 0.55, 0)
-			var tip := Vector3(0, height, 0)
-			var root := Vector3(0, -radius * 0.9, 0)
-			st.set_color(tones[i])
-			for v in [a, b + shoulder, b, a, a + shoulder, b + shoulder, root, a, b]:
-				st.add_vertex(xform * v)
-			st.set_color((tones[(i + 1) % 5] as Color).lerp(Palette.WHITE, 0.25))
-			for v in [a + shoulder, tip, b + shoulder]:
-				st.add_vertex(xform * v)
-	st.generate_normals()
-	return st.commit()
 
 
 func _beam_material() -> ShaderMaterial:

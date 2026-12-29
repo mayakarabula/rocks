@@ -21,7 +21,7 @@ func setup(p_kind: String, p_tile: Vector2i, world_pos: Vector3) -> void:
 	else:
 		_mesh.mesh = RockFactory.crystal_mesh()
 		_mesh.material_override = RockFactory.material_for("crystal_glow")
-		_mesh.scale = Vector3(1.85, 2.05, 1.85)
+		_mesh.scale = Vector3.ONE * 1.9
 	add_child(_mesh)
 
 

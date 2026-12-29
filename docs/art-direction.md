@@ -39,12 +39,23 @@ Miners stay small against the cave. They are humanoid robots built to a human cr
 - Worn painted plates (chest, shoulders, forearms, thighs, shins) over a dark frame. Hinge pins, pistons, and a ribbed waist show in the gaps, so joints read at gameplay zoom.
 - Head: cast skull with a dark optics bay, two mismatched orange lenses, and a jaw grille, under a scuffed hard hat with a painted ridge, headlamp, and rear blinker.
 - Human kit on top: harness, leather tool belt and pouches, and a tall pack with a power cell and coolant bottle.
-- Plates are muted rust, dirty bone, and ochre, so the three miners read apart. Frame, feet, pack, and hands stay gunmetal, gray, or slate.
+- Miners must stand out from the cave at default zoom. Plates, helmet, and pack wear bright ORANGE, WHITE, or lightened AMBER, because helmet and pack are most of what the camera sees. Frame, feet, and hands stay gunmetal or gray.
+- A key light on its own render layer (`MinerRig.KEY_LIGHT_LAYER`) lights miners only. Miner grime is less than half of what clutter gets.
 - Grit comes from two cheap layers: grime baked into vertex colours, heavier towards the shins, and one shared texture of soot, rust blooms, and scratches. Matte, no specular, no outlines.
 - Boots and hands are placed with two-bone IK. Boots stay planted at walking speed, and both hands hold the drill or the carried crystal. If `Miner._speed` changes, retune `STRIDE` and `STANCE` in `scripts/miner_rig.gd`.
 - Carried crystals are helmet-sized clusters with bright facets and a small glow light. The drill hangs on the pack while hauling.
 - One warm `SpotLight3D` headlamp per miner aims below the horizon to light the floor and walls ahead, with a faint dithered cone. Shadows stay off for mobile and web.
 - About 1,700 triangles per miner. Animation is sampled at 12 fps: idle, walk, dig, and carry.
+
+## Cave
+
+- Walls are cut rock: a steep lower face, a ledge, then an upper face up to the dark roof. Each facet has its own shade, with soot at the foot. Rock behind the crest always uses the roof material, so only the face says what the wall is made of.
+- Each wall type has its own cracks and tones. Ore shows amber veins, crystal walls show glowing cracks, and unstable rock is orange and pulses before it falls.
+- Rock and floor are cool, dark gray, so warm colours belong to miners, ore, crystals, and hazards. Props are grimy and dull for the same reason.
+- Floors stay darker and quieter than the walls and miners: packed dust and gravel, sooty at the edges. Steel deck plates surround the Tool Store.
+- Clutter tells the mining story: crates, drums, cable spools, gas bottles, a terminal, ore carts on rails, hand tools, hoses, spent bits, oil, and loose stone. Steel props and a cable run line the walls that face the default camera, and each room has one tripod work light.
+- Clutter is decoration only. Large pieces sit in corners, small ones at tile edges, and nothing but rails and a cart marks the haulage line. Placement is seeded by tile, so a level always looks the same.
+- `scripts/cave_terrain.gd` and `scripts/cave_clutter.gd` mesh the cave in 4×4-tile chunks. Digging rebuilds at most one terrain chunk and one clutter chunk per frame.
 
 ## Rendering notes
 

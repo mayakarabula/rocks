@@ -43,11 +43,11 @@ func _build_visual() -> void:
 func _suit_color() -> Color:
 	match _variant % 3:
 		0:
-			return Palette.ORANGE_DIM.lerp(Palette.GRAY, 0.18)
+			return Palette.ORANGE
 		1:
-			return Palette.BONE.lerp(Palette.CONCRETE, 0.38)
+			return Palette.WHITE
 		_:
-			return Palette.AMBER.lerp(Palette.GUNMETAL, 0.22)
+			return Palette.AMBER.lightened(0.22)
 
 
 func set_selected(value: bool) -> void:

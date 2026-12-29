@@ -114,6 +114,16 @@ func _build_environment() -> void:
 	rim.rotation_degrees = Vector3(-28, -142, 0)
 	add_child(rim)
 
+	# Lights miners only, so they lift off the rock without brightening the cave.
+	var key := DirectionalLight3D.new()
+	key.name = "MinerKeyLight"
+	key.light_energy = 0.9
+	key.light_color = Palette.WHITE
+	key.light_cull_mask = MinerRig.KEY_LIGHT_LAYER
+	key.shadow_enabled = false
+	key.rotation_degrees = Vector3(-50, 45, 0)
+	add_child(key)
+
 
 func _build_world() -> void:
 	pickups_root = Node3D.new()
@@ -252,6 +262,16 @@ func _run_launch_hooks() -> void:
 		await _shot_dig(_shot_path(args, "--digshot", "/tmp/rocks_dig.png"))
 	elif args.has("--carryshot"):
 		await _shot_carry(_shot_path(args, "--carryshot", "/tmp/rocks_carry.png"))
+	elif args.has("--lookat"):
+		# --lookat x,y,distance,pitch,yaw path
+		var idx := args.find("--lookat")
+		var v := str(args[idx + 1]).split_floats(",")
+		camera_rig.position = Vector3(v[0], 0, v[1]) * _level.tile_size
+		camera_rig.distance = v[2]
+		camera_rig.pitch = deg_to_rad(v[3])
+		camera_rig.yaw = deg_to_rad(v[4])
+		hud.visible = false
+		await _capture_screenshot(str(args[idx + 2]))
 	elif args.has("--workshot"):
 		await _shot_work(_shot_path(args, "--workshot", "/tmp/rocks_work.png"))
 	elif args.has("--helmshot"):
