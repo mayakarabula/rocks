@@ -218,7 +218,9 @@ func _rebuild_chunk(chunk: Vector2i) -> void:
 	add_child(root)
 	_chunks[chunk] = root
 	var body := BodyMesh.new(chunk.x * 31 + chunk.y)
+	body.grime = 1.7
 	var glow := BodyMesh.new()
+	glow.grime = 0.0
 	var size := CaveTerrain.CHUNK
 	for y in range(chunk.y * size, mini((chunk.y + 1) * size, cave.level.height)):
 		for x in range(chunk.x * size, mini((chunk.x + 1) * size, cave.level.width)):

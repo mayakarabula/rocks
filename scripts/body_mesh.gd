@@ -8,6 +8,9 @@ extends RefCounted
 ## Which loft ends to close. Ends tucked inside another part stay open.
 enum { NONE = 0, TOP = 1, BOTTOM = 2, BOTH = 3 }
 
+## Scales all grime. Miners stay cleaner than the clutter so they stand out.
+var grime := 1.0
+
 ## Applied to everything added after it is set, for merging many props.
 var place := Transform3D.IDENTITY
 
@@ -156,4 +159,4 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, cc: Color) -
 func _soil(color: Color, amount: float, salt: int) -> Color:
 	var n := float(absi(hash(Vector2i(salt + _group * 131, _seed))) % 1000) / 999.0
 	var dust := Palette.SLATE.lerp(Palette.GRAY, 0.25)
-	return color.lerp(dust, clampf(amount * lerpf(0.55, 1.35, n), 0.0, 0.92)).darkened(n * 0.10)
+	return color.lerp(dust, clampf(amount * grime * lerpf(0.55, 1.35, n), 0.0, 0.92)).darkened(n * 0.10)

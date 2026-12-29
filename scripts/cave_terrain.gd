@@ -267,7 +267,7 @@ func _emit_floor(tile: Vector2i, surface: Surface) -> void:
 			var shade := lerpf(0.36, 0.74, smoothstep(0.0, 0.9, d)) + _bulk.get_noise_2d(p.x, p.z) * 0.24
 			shade = clampf(shade, 0.3, 1.0)
 			points.append(p)
-			tints.append(Color(shade, shade * 0.985, shade * 0.96))
+			tints.append(Color(shade * 0.92, shade * 0.96, shade))
 	for iz in FLOOR_CELLS:
 		for ix in FLOOR_CELLS:
 			var a := iz * n + ix
@@ -296,8 +296,8 @@ func _rock_tint(p: Vector3, d: float) -> Color:
 	var shade := lerpf(0.50, 1.0, clampf(p.y / 1.3, 0.0, 1.0)) * strata + chip * 0.26
 	# Tops fall away into the dark roof; only the face stays readable.
 	shade *= lerpf(1.0, 0.14, smoothstep(0.7, 1.4, d))
-	shade = clampf(shade, 0.12, 1.0)
-	return Color(shade, shade * 0.985, shade * 0.96)
+	shade = clampf(shade * 0.80, 0.10, 0.85)
+	return Color(shade * 0.92, shade * 0.96, shade)
 
 
 func _quad(s: Surface, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ca: Color, cb: Color, cc: Color, cd: Color) -> void:

@@ -114,6 +114,16 @@ func _build_environment() -> void:
 	rim.rotation_degrees = Vector3(-28, -142, 0)
 	add_child(rim)
 
+	# Lights miners only, so they lift off the rock without brightening the cave.
+	var key := DirectionalLight3D.new()
+	key.name = "MinerKeyLight"
+	key.light_energy = 0.9
+	key.light_color = Palette.WHITE
+	key.light_cull_mask = MinerRig.KEY_LIGHT_LAYER
+	key.shadow_enabled = false
+	key.rotation_degrees = Vector3(-50, 45, 0)
+	add_child(key)
+
 
 func _build_world() -> void:
 	pickups_root = Node3D.new()

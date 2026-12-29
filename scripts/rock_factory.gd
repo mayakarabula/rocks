@@ -137,7 +137,7 @@ static func tone(kind: String) -> Color:
 		"unstable":
 			return Palette.ORANGE_DIM.lerp(Palette.GRAY, 0.35)
 		_:
-			return Palette.CONCRETE.lerp(Palette.GRAY, 0.35)
+			return Palette.GRAY.lerp(Palette.CONCRETE, 0.35)
 
 
 static func _texture_for(kind: String) -> Texture2D:
@@ -192,8 +192,8 @@ static func _ground_texel(kind: String, x: int, y: int, layers: Dictionary) -> C
 	var c: Color
 	match kind:
 		"loose":
-			c = Palette.GRAY.lerp(Palette.CONCRETE, 0.35 + patch * 0.65)
-			c = c.lerp(Palette.ORANGE_DIM, 0.12 * patch).darkened(crack * 0.46)
+			c = Palette.GRAY.lerp(Palette.CONCRETE, 0.10 + patch * 0.50)
+			c = c.darkened(crack * 0.46)
 		"hard":
 			c = Palette.GUNMETAL.lerp(Palette.GRAY, 0.55 + patch * 0.45).darkened(crack * 0.48)
 			if cell > 0.62:
@@ -223,7 +223,6 @@ static func _ground_texel(kind: String, x: int, y: int, layers: Dictionary) -> C
 				c = c.lerp(Palette.CONCRETE, 0.30)
 			elif grit < 0.08:
 				c = c.darkened(0.30)
-			c = c.lerp(Palette.ORANGE_DIM, 0.08 * smoothstep(0.55, 0.9, patch))
 	return c.darkened(grit * 0.14)
 
 
@@ -241,7 +240,7 @@ static func _deck_texel(x: int, y: int, patch: float, grit: float) -> Color:
 	if u > 6 and u < 26 and v > 6 and v < 26 and (u + (v if (u / 4 + v / 4) % 2 == 0 else -v)) % 8 == 0:
 		c = c.lightened(0.12)
 	if patch > 0.72:
-		c = c.lerp(Palette.ORANGE_DIM, 0.20)
+		c = c.lerp(Palette.ORANGE_DIM, 0.10)
 	return c.darkened(grit * 0.12)
 
 
