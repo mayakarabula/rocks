@@ -100,6 +100,7 @@ func strap(points: Array, width: float, color: Color, dirt := 0.25) -> void:
 
 
 func _cap(points: PackedVector3Array, tints: PackedColorArray, bottom: bool) -> void:
+	_st.set_smooth_group(-1)
 	for s in range(1, points.size() - 1):
 		if not bottom:
 			_tri(points[0], points[s], points[s + 1], tints[0], tints[s], tints[s + 1])

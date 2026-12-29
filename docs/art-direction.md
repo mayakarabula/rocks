@@ -33,17 +33,18 @@ Hazard orange/black diagonal stripes mark the Tool Store trim, HUD panel edges, 
 
 ## Miners
 
-Miners stay small against the cave. They read as tired people in heavy gear, not toys or robots:
+Miners stay small against the cave. They are humanoid robots built to a human crew's proportions and wearing its gear, not toys:
 
-- Human proportions, about six heads tall, with sloping shoulders, a belted waist, and jointed elbows and knees. Limbs and clothing are lofted cross-sections that taper, not stacked primitives.
-- Layered workwear: jacket with a loose hem, harness, belt pouches, scarf, gauntlets, knee pads, heavy boots, and a tall pack with a lid, bedroll, and air bottle.
-- Head: scuffed hard hat with a painted ridge, headlamp in front and an orange blinker behind, dark goggles with a glare strip, and a scarf over mouth and jaw. Only a sooty strip of nose and cheek shows.
-- Suits are muted rust, dirty bone, and ochre, so the three miners read apart. Pants, boots, pack, and gloves stay gunmetal, slate, or dark leather. Accents are small: helmet ridge, sternum strap, drill housing, hazard patch.
-- Grit comes from two cheap layers: grime baked into vertex colours, heavier towards hems and shins, and one shared soot texture. Matte, no specular, no outlines.
+- About six heads tall, with sloping shoulders, a narrow waist, and jointed elbows and knees. Limbs and plating are lofted cross-sections that taper, not stacked primitives.
+- Worn painted plates (chest, shoulders, forearms, thighs, shins) over a dark frame. Hinge pins, pistons, and a ribbed waist show in the gaps, so joints read at gameplay zoom.
+- Head: cast skull with a dark optics bay, two mismatched orange lenses, and a jaw grille, under a scuffed hard hat with a painted ridge, headlamp, and rear blinker.
+- Human kit on top: harness, leather tool belt and pouches, and a tall pack with a power cell and coolant bottle.
+- Plates are muted rust, dirty bone, and ochre, so the three miners read apart. Frame, feet, pack, and hands stay gunmetal, gray, or slate.
+- Grit comes from two cheap layers: grime baked into vertex colours, heavier towards the shins, and one shared texture of soot, rust blooms, and scratches. Matte, no specular, no outlines.
 - Boots and hands are placed with two-bone IK. Boots stay planted at walking speed, and both hands hold the drill or the carried crystal. If `Miner._speed` changes, retune `STRIDE` and `STANCE` in `scripts/miner_rig.gd`.
 - Carried crystals are helmet-sized clusters with bright facets and a small glow light. The drill hangs on the pack while hauling.
 - One warm `SpotLight3D` headlamp per miner aims below the horizon to light the floor and walls ahead, with a faint dithered cone. Shadows stay off for mobile and web.
-- About 1,500 triangles per miner. Animation is sampled at 12 fps: idle, walk, dig, and carry.
+- About 1,700 triangles per miner. Animation is sampled at 12 fps: idle, walk, dig, and carry.
 
 ## Rendering notes
 

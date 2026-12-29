@@ -106,8 +106,8 @@ docs/art-direction.md  Palette hex values and rendering notes
 shaders/crt_grade.gdshader  Bayer dither, light banding, and scanline grade
 shaders/headlamp_beam.gdshader  Cheap additive headlamp cone with dithered falloff
   miner.gd             Units, path following, dig/carry
-  miner_rig.gd         Human miner rig: clothing, drill, headlamp, IK poses
-  body_mesh.gd         Lofted, grime-tinted meshes used by the miner rig
+  miner_rig.gd         Humanoid robot miner: plating, drill, headlamp, IK poses
+  body_mesh.gd         Lofted, grime-tinted mesh builder
   task_board.gd        Job queue
   camera_rig.gd        Angled RTS camera
   input_controller.gd  Mouse, keyboard, touch
