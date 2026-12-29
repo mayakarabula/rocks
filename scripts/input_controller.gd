@@ -6,6 +6,8 @@ var camera_rig: CameraRig
 var miners: Array[Miner] = []
 var board: TaskBoard
 var hud: CanvasLayer
+var yard: BuildYard
+var build_kind: String = ""
 
 var box_select_mode: bool = false
 var selected: Array[Miner] = []
@@ -28,12 +30,13 @@ const TAP_SLOP := 14.0
 const LONG_PRESS_SEC := 0.45
 
 
-func setup(p_cave: CaveWorld, p_camera: CameraRig, p_miners: Array[Miner], p_board: TaskBoard, p_hud: CanvasLayer) -> void:
+func setup(p_cave: CaveWorld, p_camera: CameraRig, p_miners: Array[Miner], p_board: TaskBoard, p_hud: CanvasLayer, p_yard: BuildYard) -> void:
 	cave = p_cave
 	camera_rig = p_camera
 	miners = p_miners
 	board = p_board
 	hud = p_hud
+	yard = p_yard
 	_select_rect = ColorRect.new()
 	_select_rect.color = Palette.with_alpha(Palette.ORANGE, 0.22)
 	_select_rect.visible = false
@@ -43,6 +46,16 @@ func setup(p_cave: CaveWorld, p_camera: CameraRig, p_miners: Array[Miner], p_boa
 
 func set_box_select_mode(on: bool) -> void:
 	box_select_mode = on
+
+
+func set_build_kind(kind: String) -> void:
+	build_kind = kind
+	if yard == null:
+		return
+	if build_kind == "":
+		yard.hide_ghost()
+	else:
+		Game.show_toast("Click open floor to build" if build_kind == "path" else "Light pods must stay near a building")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -63,6 +76,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		camera_rig.notify_mouse_moved()
 		_on_mouse_motion(event)
+		_update_build_ghost(event.position)
 
 
 func _process(_delta: float) -> void:
@@ -92,7 +106,9 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 			_mouse_start = event.position
 		else:
 			if _mouse_down:
-				if _mouse_dragged or box_select_mode:
+				if build_kind != "" and not _mouse_dragged:
+					_try_build(event.position)
+				elif _mouse_dragged or box_select_mode:
 					_finish_box_select(event.position)
 				else:
 					_handle_tap(event.position, false)
@@ -102,7 +118,10 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 				pass
 		get_viewport().set_input_as_handled()
 	elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-		_handle_command(event.position)
+		if build_kind != "":
+			_cancel_build()
+		else:
+			_handle_command(event.position)
 		get_viewport().set_input_as_handled()
 	elif event.button_index == MOUSE_BUTTON_MIDDLE:
 		_mouse_down = event.pressed
@@ -149,7 +168,10 @@ func _on_screen_touch(event: InputEventScreenTouch) -> void:
 				_long_press_armed = false
 				_select_rect.visible = false
 			elif not _one_finger_panning and moved <= TAP_SLOP and elapsed < 0.4:
-				_handle_tap(event.position, true)
+				if build_kind != "":
+					_try_build(event.position)
+				else:
+					_handle_tap(event.position, true)
 		_one_finger_panning = false
 
 
@@ -194,6 +216,34 @@ func _touch_angle() -> float:
 	if pts.size() < 2:
 		return 0.0
 	return (pts[1] - pts[0]).angle()
+
+
+func _cancel_build() -> void:
+	build_kind = ""
+	if yard:
+		yard.hide_ghost()
+	if hud and hud.has_method("set_build_kind"):
+		hud.set_build_kind("")
+	Game.show_toast("Build cancelled")
+
+
+func _try_build(screen_pos: Vector2) -> void:
+	if yard == null or build_kind == "":
+		return
+	var tile := _tile_at(screen_pos)
+	var reason := yard.reject_reason(build_kind, tile)
+	if reason != "":
+		Game.show_toast(reason)
+		return
+	yard.place(build_kind, tile)
+	Game.show_toast("Light pod built" if build_kind == "light" else "Path built")
+	_update_build_ghost(screen_pos)
+
+
+func _update_build_ghost(screen_pos: Vector2) -> void:
+	if yard == null or build_kind == "":
+		return
+	yard.show_ghost(build_kind, _tile_at(screen_pos))
 
 
 func _handle_tap(screen_pos: Vector2, from_touch: bool) -> void:

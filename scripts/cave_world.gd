@@ -34,6 +34,7 @@ var _pickups_root: Node3D
 var _base_center: Vector3 = Vector3.ZERO
 var terrain: CaveTerrain
 var clutter: CaveClutter
+var yard: BuildYard
 var _detail_root: Node3D
 var _marker_root: Node3D
 var _queued_digs: Array[Vector2i] = []

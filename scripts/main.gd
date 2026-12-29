@@ -29,6 +29,7 @@ func _ready() -> void:
 	_build_hud()
 	_build_input()
 	hud.box_select_toggled.connect(func(on: bool): input_controller.set_box_select_mode(on))
+	hud.build_chosen.connect(func(kind: String): input_controller.set_build_kind(kind))
 	hud.rotate_pressed.connect(func(dir: int): camera_rig.rotate_step(dir))
 	hud.restart_pressed.connect(_restart)
 	_add_crt_grade()
@@ -147,6 +148,12 @@ func _build_world() -> void:
 	add_child(store)
 	store.setup(cave.base_center())
 
+	var yard := BuildYard.new()
+	yard.name = "BuildYard"
+	add_child(yard)
+	yard.setup(cave, _level.base_tiles)
+	cave.yard = yard
+
 	var spawn_offsets := [Vector3(-1.4, 0, 1.6), Vector3(1.4, 0, 1.6), Vector3(0, 0, 2.6)]
 	for i in _level.miner_count:
 		var miner := Miner.new()
@@ -180,7 +187,7 @@ func _build_input() -> void:
 	input_controller = InputController.new()
 	input_controller.name = "InputController"
 	add_child(input_controller)
-	input_controller.setup(cave, camera_rig, miners, board, hud)
+	input_controller.setup(cave, camera_rig, miners, board, hud, cave.yard)
 
 
 func _process(delta: float) -> void:
@@ -265,6 +272,8 @@ func _run_launch_hooks() -> void:
 		await _shot_tunnel(_shot_path(args, "--tunnel", "/tmp/rocks_tunnel.png"))
 	elif args.has("--digshot"):
 		await _shot_dig(_shot_path(args, "--digshot", "/tmp/rocks_dig.png"))
+	elif args.has("--buildshot"):
+		await _shot_build(_shot_path(args, "--buildshot", "/tmp/rocks_build.png"))
 	elif args.has("--markshot"):
 		await _shot_mark(_shot_path(args, "--markshot", "/tmp/rocks_mark.png"), false)
 	elif args.has("--markfar"):
@@ -341,6 +350,28 @@ func _dim_for_tunnel_shot() -> void:
 		for child in store.get_children():
 			if child is OmniLight3D:
 				(child as OmniLight3D).light_energy *= 0.15
+
+
+func _shot_build(path: String) -> void:
+	var start := cave.world_to_tile(cave.base_center())
+	var path_tiles: Array[Vector2i] = []
+	for step in range(1, 5):
+		var tile := start + Vector2i(0, -step)
+		if cave.yard.place(BuildYard.PATH, tile):
+			path_tiles.append(tile)
+	var lamp := start + Vector2i(2, -2)
+	if not cave.yard.place(BuildYard.LIGHT, lamp):
+		lamp = start + Vector2i(-2, -1)
+		cave.yard.place(BuildYard.LIGHT, lamp)
+	if not path_tiles.is_empty():
+		miners[0].global_position = cave.tile_to_world(path_tiles[0])
+		miners[0].order_move(path_tiles[path_tiles.size() - 1])
+	camera_rig.position = cave.base_center() + Vector3(0, 0, -2.0)
+	camera_rig.distance = 11.0
+	camera_rig.pitch = deg_to_rad(-42.0)
+	camera_rig.yaw = deg_to_rad(35.0)
+	await get_tree().create_timer(0.45).timeout
+	await _capture_screenshot(path, 0.05)
 
 
 func _shot_mark(path: String, far: bool) -> void:
@@ -524,6 +555,8 @@ func _run_smoke() -> void:
 	if cave.level.width != 24 or cave.level.height != 24:
 		_smoke_fail("expected 24x24 cave")
 		return
+	if not _smoke_builds():
+		return
 	# Find a loose wall next to the start chamber and dig it.
 	var start := cave.world_to_tile(cave.base_center())
 	var wall := _find_nearby_diggable(start)
@@ -564,6 +597,122 @@ func _run_smoke() -> void:
 		return
 	print("SMOKE_OK dug=", wall, " crystals=", Game.crystals, " ore=", Game.ore)
 	get_tree().quit(0)
+
+
+func _smoke_builds() -> bool:
+	var yard := cave.yard
+	if yard == null:
+		_smoke_fail("build yard missing")
+		return false
+	var start := cave.world_to_tile(cave.base_center())
+	var wall := _find_nearby_diggable(start)
+	if wall.x < 0 or yard.reject_reason(BuildYard.LIGHT, wall) == "":
+		_smoke_fail("light pods must stay on open floor")
+		return false
+	var sealed := Vector2i(-1, -1)
+	for y in cave.level.height:
+		for x in cave.level.width:
+			var tile := Vector2i(x, y)
+			if not cave.is_blocked(tile) and not cave.is_explored(tile):
+				sealed = tile
+				break
+		if sealed.x >= 0:
+			break
+	if sealed.x < 0 or yard.reject_reason(BuildYard.PATH, sealed) == "":
+		_smoke_fail("builds must stay on explored floor")
+		return false
+	for base in cave.level.base_tiles:
+		if yard.reject_reason(BuildYard.LIGHT, base) == "":
+			_smoke_fail("light pods must stay off the Tool Store deck")
+			return false
+	var light_tile := _smoke_open_tile(start, true)
+	var path_tile := _smoke_open_tile(start, false)
+	if light_tile.x < 0 or not yard.place(BuildYard.LIGHT, light_tile):
+		_smoke_fail("could not place a light pod near the Tool Store")
+		return false
+	if path_tile.x < 0 or path_tile == light_tile or not yard.place(BuildYard.PATH, path_tile):
+		_smoke_fail("could not place a path")
+		return false
+	if yard.reject_reason(BuildYard.PATH, light_tile) == "":
+		_smoke_fail("a tile accepted two builds")
+		return false
+	miners[0].global_position = cave.tile_to_world(path_tile)
+	if not is_equal_approx(miners[0]._move_scale(), BuildYard.PATH_SPEED):
+		_smoke_fail("paths did not speed the miner")
+		return false
+	miners[0].global_position = cave.base_center()
+	var opened := 0
+	var far := _smoke_far_floor()
+	while far.x < 0 and opened < 60:
+		var next_wall := _find_nearby_diggable(start)
+		if next_wall.x < 0:
+			break
+		cave.dig_tile(next_wall)
+		opened += 1
+		far = _smoke_far_floor()
+	if far.x < 0:
+		_smoke_fail("could not open floor beyond the light range")
+		return false
+	if yard.reject_reason(BuildYard.LIGHT, far) == "":
+		_smoke_fail("a light pod was allowed far from every building")
+		return false
+	if not _smoke_chain_lights(far):
+		_smoke_fail("light pods could not chain toward distant floor")
+		return false
+	if not yard.place(BuildYard.LIGHT, far):
+		_smoke_fail("a chained light pod was rejected")
+		return false
+	cave.collapse_tile(path_tile)
+	if yard.has_path(path_tile):
+		_smoke_fail("a landslide left a path behind")
+		return false
+	print("SMOKE_BUILDS lights=", yard.built_count(BuildYard.LIGHT), " paths=", yard.built_count(BuildYard.PATH))
+	return true
+
+
+func _smoke_open_tile(origin: Vector2i, for_light: bool) -> Vector2i:
+	for radius in range(0, 6):
+		for y in range(origin.y - radius, origin.y + radius + 1):
+			for x in range(origin.x - radius, origin.x + radius + 1):
+				var tile := Vector2i(x, y)
+				if cave.is_blocked(tile) or not cave.is_explored(tile):
+					continue
+				if for_light and cave.is_base_deck(tile):
+					continue
+				if cave.yard.reject_reason(BuildYard.LIGHT if for_light else BuildYard.PATH, tile) == "":
+					return tile
+	return Vector2i(-1, -1)
+
+
+func _smoke_far_floor() -> Vector2i:
+	for y in cave.level.height:
+		for x in cave.level.width:
+			var tile := Vector2i(x, y)
+			if cave.is_blocked(tile) or not cave.is_explored(tile) or cave.is_base_deck(tile):
+				continue
+			if cave.yard.reject_reason(BuildYard.LIGHT, tile) == "Light pods must be near a building":
+				return tile
+	return Vector2i(-1, -1)
+
+
+func _smoke_chain_lights(goal: Vector2i) -> bool:
+	var guard := 0
+	while cave.yard.reject_reason(BuildYard.LIGHT, goal) != "" and guard < 12:
+		guard += 1
+		var best := Vector2i(-1, -1)
+		var best_d := 1_000_000
+		for y in cave.level.height:
+			for x in cave.level.width:
+				var tile := Vector2i(x, y)
+				if cave.yard.reject_reason(BuildYard.LIGHT, tile) != "":
+					continue
+				var dist := absi(tile.x - goal.x) + absi(tile.y - goal.y)
+				if dist < best_d:
+					best_d = dist
+					best = tile
+		if best.x < 0 or not cave.yard.place(BuildYard.LIGHT, best):
+			return false
+	return cave.yard.reject_reason(BuildYard.LIGHT, goal) == ""
 
 
 func _find_nearby_diggable(origin: Vector2i) -> Vector2i:

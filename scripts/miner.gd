@@ -187,7 +187,7 @@ func _fail_order() -> void:
 
 func _process(delta: float) -> void:
 	if _rig:
-		_rig.tick(delta, _pose_name())
+		_rig.tick(delta, _pose_name(), _move_scale() if _is_walking() else 1.0)
 	if Game.mission_won:
 		return
 	if _is_walking():
@@ -217,6 +217,12 @@ func _is_walking() -> bool:
 	return not _path.is_empty()
 
 
+func _move_scale() -> float:
+	if cave == null or cave.yard == null:
+		return 1.0
+	return cave.yard.move_scale(current_tile())
+
+
 func _follow_path(delta: float) -> void:
 	var target: Vector3 = _path[0]
 	var pos := global_position
@@ -230,7 +236,7 @@ func _follow_path(delta: float) -> void:
 		if _path.is_empty():
 			_arrive()
 		return
-	var step := minf(_speed * delta, dist)
+	var step := minf(_speed * _move_scale() * delta, dist)
 	var dir := offset.normalized()
 	global_position += dir * step
 	if dir.length() > 0.01:

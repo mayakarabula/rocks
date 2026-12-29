@@ -4,6 +4,7 @@ extends CanvasLayer
 signal box_select_toggled(on: bool)
 signal rotate_pressed(direction: int)
 signal restart_pressed
+signal build_chosen(kind: String)
 
 var _ore_label: Label
 var _crystal_label: Label
@@ -19,7 +20,11 @@ var _jobs_btn: Button
 var _win_panel: PanelContainer
 var _help: Label
 var _box_btn: Button
+var _light_btn: Button
+var _path_btn: Button
+var _build_kind: String = ""
 var _tools: HBoxContainer
+var _build_tools: HBoxContainer
 var _toast_left: float = 0.0
 var _compact: bool = false
 var _jobs_open: bool = true
@@ -120,6 +125,16 @@ func _build() -> void:
 	_tools.add_child(_big_button("ROT R", func(): rotate_pressed.emit(1)))
 	_box_btn = _big_button("BOX", _toggle_box)
 	_tools.add_child(_box_btn)
+
+	_build_tools = HBoxContainer.new()
+	_build_tools.name = "BuildTools"
+	_build_tools.mouse_filter = Control.MOUSE_FILTER_STOP
+	_build_tools.add_theme_constant_override("separation", 10)
+	root.add_child(_build_tools)
+	_light_btn = _big_button("LIGHT", func(): _choose_build("light"))
+	_path_btn = _big_button("PATH", func(): _choose_build("path"))
+	_build_tools.add_child(_light_btn)
+	_build_tools.add_child(_path_btn)
 
 	_help = Label.new()
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -298,6 +313,24 @@ func _toggle_box() -> void:
 		box_select_toggled.emit(false)
 
 
+func _choose_build(kind: String) -> void:
+	_build_kind = "" if _build_kind == kind else kind
+	_refresh_build_buttons()
+	build_chosen.emit(_build_kind)
+
+
+func set_build_kind(kind: String) -> void:
+	_build_kind = kind
+	_refresh_build_buttons()
+
+
+func _refresh_build_buttons() -> void:
+	if _light_btn:
+		_light_btn.text = "LIGHT ON" if _build_kind == "light" else "LIGHT"
+	if _path_btn:
+		_path_btn.text = "PATH ON" if _build_kind == "path" else "PATH"
+
+
 func _toggle_jobs() -> void:
 	_jobs_open = not _jobs_open
 	_relayout()
@@ -331,8 +364,8 @@ func _relayout() -> void:
 		_jobs_btn.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 		_jobs_btn.offset_left = 10
 		_jobs_btn.offset_right = 132
-		_jobs_btn.offset_top = -148
-		_jobs_btn.offset_bottom = -88
+		_jobs_btn.offset_top = -216
+		_jobs_btn.offset_bottom = -156
 		_jobs_btn.custom_minimum_size = Vector2(118, 56)
 
 		_priority_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -350,17 +383,22 @@ func _relayout() -> void:
 		_help.visible = true
 		_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 		_help.offset_left = 14
-		_help.offset_top = -156
+		_help.offset_top = -214
 		_help.offset_right = 640
-		_help.offset_bottom = -86
-		_help.text = "WASD pan · Q/E rotate · wheel zoom · drag select · right-click dig/move\nRight-click a wall with nobody selected to queue a dig. Direct orders override automation."
+		_help.offset_bottom = -156
+		_help.text = "WASD pan · Q/E rotate · wheel zoom · drag select · right-click dig/move\nLIGHT and PATH build on open floor. Lights must stay near a building. Right-click cancels."
 
 	_tools.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_tools.offset_left = 8
 	_tools.offset_right = -8
 	_tools.offset_top = -80
 	_tools.offset_bottom = -12
-	for child in _tools.get_children():
+	_build_tools.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_build_tools.offset_left = 8
+	_build_tools.offset_right = -8
+	_build_tools.offset_top = -148
+	_build_tools.offset_bottom = -84
+	for child in _tools.get_children() + _build_tools.get_children():
 		if child is Button:
 			(child as Button).custom_minimum_size = Vector2(108 if _compact else 120, 56)
 
