@@ -252,6 +252,8 @@ func _run_launch_hooks() -> void:
 		await _shot_dig(_shot_path(args, "--digshot", "/tmp/rocks_dig.png"))
 	elif args.has("--carryshot"):
 		await _shot_carry(_shot_path(args, "--carryshot", "/tmp/rocks_carry.png"))
+	elif args.has("--workshot"):
+		await _shot_work(_shot_path(args, "--workshot", "/tmp/rocks_work.png"))
 	elif args.has("--helmshot"):
 		await _shot_helmet(_shot_path(args, "--helmshot", "/tmp/rocks_helmet.png"))
 	elif args.has("--screenshot"):
@@ -354,6 +356,21 @@ func _shot_carry(path: String) -> void:
 			miners[i].global_position = cave.base_center() + Vector3(3.5, 0, 3.5)
 	await get_tree().create_timer(0.25).timeout
 	await _capture_screenshot(path, 0.15)
+
+
+## Default gameplay camera with miners walking and one hauling a crystal.
+func _shot_work(path: String) -> void:
+	var base := cave.base_center()
+	var starts := [Vector3(-3.2, 0, 3.4), Vector3(3.4, 0, 1.2), Vector3(0.6, 0, 4.4)]
+	var goals := [Vector3(3.5, 0, 4.4), Vector3(3.4, 0, -4.0), Vector3(-3.5, 0, 4.6)]
+	for i in miners.size():
+		miners[i].global_position = base + starts[i % starts.size()]
+		miners[i].order_move(cave.world_to_tile(base + goals[i % goals.size()]))
+	miners[1].carrying = "crystal"
+	miners[1]._show_carry()
+	miners[0].set_selected(true)
+	await get_tree().create_timer(0.3).timeout
+	await _capture_screenshot(path, 0.05)
 
 
 func _shot_helmet(path: String) -> void:
