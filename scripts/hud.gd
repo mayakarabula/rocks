@@ -47,6 +47,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_relayout)
 	_refresh()
 	_rebuild_priorities()
+	_refresh_build_buttons()
 	_relayout()
 
 
@@ -326,9 +327,9 @@ func set_build_kind(kind: String) -> void:
 
 func _refresh_build_buttons() -> void:
 	if _light_btn:
-		_light_btn.text = "LIGHT ON" if _build_kind == "light" else "LIGHT"
+		_light_btn.text = "LIGHT ON" if _build_kind == "light" else "LIGHT %d" % BuildYard.LIGHT_COST
 	if _path_btn:
-		_path_btn.text = "PATH ON" if _build_kind == "path" else "PATH"
+		_path_btn.text = "PATH ON" if _build_kind == "path" else "PATH %d" % BuildYard.PATH_COST
 
 
 func _toggle_jobs() -> void:
@@ -371,22 +372,22 @@ func _relayout() -> void:
 		_priority_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 		_priority_panel.offset_left = 8
 		_priority_panel.offset_right = -8
-		_priority_panel.offset_top = -372
-		_priority_panel.offset_bottom = -156
+		_priority_panel.offset_top = -520
+		_priority_panel.offset_bottom = -224
 		_help.visible = false
 	else:
 		_priority_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 		_priority_panel.offset_left = -392
 		_priority_panel.offset_right = -16
 		_priority_panel.offset_top = 92
-		_priority_panel.offset_bottom = 362
+		_priority_panel.offset_bottom = 500
 		_help.visible = true
 		_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 		_help.offset_left = 14
-		_help.offset_top = -214
-		_help.offset_right = 640
+		_help.offset_top = -248
+		_help.offset_right = 700
 		_help.offset_bottom = -156
-		_help.text = "WASD pan · Q/E rotate · wheel zoom · drag select · right-click dig/move\nLIGHT and PATH build on open floor. Lights must stay near a building. Right-click cancels."
+		_help.text = "WASD pan · Q/E rotate · wheel zoom · drag select · right-click dig/move\nLIGHT and PATH spend ore and mark a site. A miner builds it. Right-click cancels."
 
 	_tools.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_tools.offset_left = 8

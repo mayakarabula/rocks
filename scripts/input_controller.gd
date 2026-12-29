@@ -55,7 +55,8 @@ func set_build_kind(kind: String) -> void:
 	if build_kind == "":
 		yard.hide_ghost()
 	else:
-		Game.show_toast("Click open floor to build" if build_kind == "path" else "Light pods must stay near a building")
+		var cost := yard.cost_of(build_kind)
+		Game.show_toast("Path costs %d ore. A miner must build it." % cost if build_kind == "path" else "Light pod costs %d ore and must stay near a building." % cost)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -231,12 +232,18 @@ func _try_build(screen_pos: Vector2) -> void:
 	if yard == null or build_kind == "":
 		return
 	var tile := _tile_at(screen_pos)
-	var reason := yard.reject_reason(build_kind, tile)
+	var reason := yard.commit_reason(build_kind, tile)
 	if reason != "":
 		Game.show_toast(reason)
 		return
-	yard.place(build_kind, tile)
-	Game.show_toast("Light pod built" if build_kind == "light" else "Path built")
+	if not yard.queue_site(build_kind, tile):
+		Game.show_toast(yard.commit_reason(build_kind, tile))
+		return
+	board.enqueue_build(tile)
+	if not selected.is_empty():
+		for miner in selected:
+			miner.order_build(tile)
+	Game.show_toast("Light pod site marked" if build_kind == "light" else "Path site marked")
 	_update_build_ghost(screen_pos)
 
 

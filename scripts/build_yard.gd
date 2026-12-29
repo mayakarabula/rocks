@@ -1,19 +1,26 @@
 class_name BuildYard
 extends Node3D
 
-## Player-built light pods and paths. Lights must stand near the Tool Store or
-## another light pod. Paths are worn plates that miners walk faster on.
+## Player-built light pods and paths. A click marks a site and spends ore.
+## Miners then construct it. Lights must stand near the Tool Store or a
+## finished light pod. Finished paths speed miners up.
 
 const LIGHT := "light"
 const PATH := "path"
 const LIGHT_RANGE := 3
 const PATH_SPEED := 1.3
+const LIGHT_COST := 3
+const PATH_COST := 1
+const LIGHT_TIME := 3.2
+const PATH_TIME := 1.4
 
 var cave: CaveWorld
 var store_tiles: Array[Vector2i] = []
 
-## tile -> "light" or "path"
+## Finished builds. tile -> "light" or "path"
 var _built: Dictionary = {}
+## Unfinished sites. tile -> {kind, progress, cost}
+var _sites: Dictionary = {}
 var _nodes: Dictionary = {}
 var _ghost: Node3D
 var _ghost_kind: String = ""
@@ -31,8 +38,28 @@ func setup(p_cave: CaveWorld, p_store_tiles: Array[Vector2i]) -> void:
 	add_child(_ghost)
 
 
+func cost_of(kind: String) -> int:
+	return LIGHT_COST if kind == LIGHT else PATH_COST
+
+
+func build_time(kind: String) -> float:
+	return LIGHT_TIME if kind == LIGHT else PATH_TIME
+
+
 func has_path(tile: Vector2i) -> bool:
 	return str(_built.get(tile, "")) == PATH
+
+
+func is_site(tile: Vector2i) -> bool:
+	return _sites.has(tile)
+
+
+func site_kind(tile: Vector2i) -> String:
+	return str(_sites[tile]["kind"]) if _sites.has(tile) else ""
+
+
+func site_progress(tile: Vector2i) -> float:
+	return float(_sites[tile]["progress"]) if _sites.has(tile) else 0.0
 
 
 func move_scale(tile: Vector2i) -> float:
@@ -53,7 +80,7 @@ func reject_reason(kind: String, tile: Vector2i) -> String:
 		return "Build on open floor"
 	if cave.is_blocked(tile) or not cave.is_explored(tile):
 		return "Build on floor the crew can reach"
-	if _built.has(tile):
+	if _built.has(tile) or _sites.has(tile):
 		return "Something is already built there"
 	if kind == LIGHT:
 		if cave.is_base_deck(tile):
@@ -61,6 +88,57 @@ func reject_reason(kind: String, tile: Vector2i) -> String:
 		if not _near_building(tile):
 			return "Light pods must be near a building"
 	return ""
+
+
+## Placement rules plus the ore the site will spend.
+func commit_reason(kind: String, tile: Vector2i) -> String:
+	var reason := reject_reason(kind, tile)
+	if reason != "":
+		return reason
+	var cost := cost_of(kind)
+	if Game.ore < cost:
+		return "Need %d ore" % cost
+	return ""
+
+
+## Mark a site and spend its ore. A miner still has to construct it.
+func queue_site(kind: String, tile: Vector2i) -> bool:
+	if commit_reason(kind, tile) != "":
+		return false
+	var cost := cost_of(kind)
+	if not Game.spend_ore(cost):
+		return false
+	_sites[tile] = {"kind": kind, "progress": 0.0, "cost": cost}
+	_spawn_site(kind, tile)
+	return true
+
+
+## Finish a site immediately. Used by construction and by screenshot hooks.
+func finish(tile: Vector2i) -> bool:
+	if not _sites.has(tile):
+		return false
+	var kind := str(_sites[tile]["kind"])
+	_sites.erase(tile)
+	if _nodes.has(tile):
+		(_nodes[tile] as Node).queue_free()
+		_nodes.erase(tile)
+	_built[tile] = kind
+	_spawn(kind, tile)
+	return true
+
+
+## Add construction time. Returns true when the site is finished.
+func add_progress(tile: Vector2i, delta: float) -> bool:
+	if not _sites.has(tile):
+		return false
+	var kind := str(_sites[tile]["kind"])
+	var next := float(_sites[tile]["progress"]) + delta / maxf(build_time(kind), 0.001)
+	_sites[tile]["progress"] = clampf(next, 0.0, 1.0)
+	_show_progress(tile)
+	if float(_sites[tile]["progress"]) >= 1.0:
+		finish(tile)
+		return true
+	return false
 
 
 func place(kind: String, tile: Vector2i) -> bool:
@@ -76,7 +154,7 @@ func show_ghost(kind: String, tile: Vector2i) -> void:
 		_ghost.visible = false
 		_ghost_kind = ""
 		return
-	var ok := reject_reason(kind, tile) == ""
+	var ok := commit_reason(kind, tile) == ""
 	_ghost.position = cave.tile_to_world(tile)
 	if kind != _ghost_kind or tile != _ghost_tile or ok != _ghost_ok:
 		_rebuild_ghost(kind, ok)
@@ -106,12 +184,36 @@ func _chebyshev(a: Vector2i, b: Vector2i) -> int:
 
 
 func _on_tile_blocked(tile: Vector2i) -> void:
-	if not _built.has(tile):
+	if _sites.has(tile):
+		Game.add_ore(int(_sites[tile]["cost"]))
+		_sites.erase(tile)
+	elif _built.has(tile):
+		_built.erase(tile)
+	else:
 		return
-	_built.erase(tile)
 	if _nodes.has(tile):
 		(_nodes[tile] as Node).queue_free()
 		_nodes.erase(tile)
+
+
+func _spawn_site(kind: String, tile: Vector2i) -> void:
+	var root := Node3D.new()
+	root.position = cave.tile_to_world(tile)
+	add_child(root)
+	_nodes[tile] = root
+	if kind == PATH:
+		_draw_path(root, true, true)
+	else:
+		_draw_light(root, true, true)
+	_show_progress(tile)
+
+
+func _show_progress(tile: Vector2i) -> void:
+	if not _nodes.has(tile) or not _sites.has(tile):
+		return
+	var root := _nodes[tile] as Node3D
+	var amount := float(_sites[tile]["progress"])
+	root.scale = Vector3(1.0, lerpf(0.28, 1.0, amount), 1.0)
 
 
 func _spawn(kind: String, tile: Vector2i) -> void:

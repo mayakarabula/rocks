@@ -1,7 +1,7 @@
 class_name Miner
 extends Node3D
 
-enum State { IDLE, MOVE, DIG, COLLECT, RETURN }
+enum State { IDLE, MOVE, DIG, COLLECT, RETURN, BUILD }
 
 var cave: CaveWorld
 var store: ToolStore
@@ -16,6 +16,7 @@ var _path: Array[Vector3] = []
 var _speed: float = 4.4
 var _dig_tile: Vector2i = Vector2i(-1, -1)
 var _dig_left: float = 0.0
+var _build_tile: Vector2i = Vector2i(-1, -1)
 var _target_pickup: Pickup = null
 var _rig: MinerRig
 var _variant: int = 0
@@ -94,21 +95,35 @@ func order_collect(pickup: Pickup) -> void:
 	_begin_collect(pickup)
 
 
+func order_build(tile: Vector2i) -> void:
+	if cave.yard == null or not cave.yard.is_site(tile):
+		return
+	_cancel_job()
+	player_locked = true
+	_begin_build(tile)
+
+
 func assign_job(job: Dictionary) -> void:
 	if job.is_empty():
 		return
 	player_locked = false
 	if job["kind"] == "dig":
 		_begin_dig(job["tile"])
+	elif job["kind"] == "build":
+		_begin_build(job["tile"])
 	else:
 		_begin_collect(job["pickup"])
 
 
 func notify_world_changed() -> void:
-	if state == State.MOVE or state == State.DIG or state == State.COLLECT or state == State.RETURN:
+	if state == State.MOVE or state == State.DIG or state == State.COLLECT or state == State.RETURN or state == State.BUILD:
 		# Repath if the current destination became blocked.
 		if state == State.DIG and cave.is_diggable(_dig_tile):
 			_begin_dig(_dig_tile)
+		elif state == State.BUILD and cave.yard != null and cave.yard.is_site(_build_tile):
+			_begin_build(_build_tile)
+		elif state == State.BUILD:
+			_finish_build()
 		elif state == State.COLLECT and _target_pickup and is_instance_valid(_target_pickup):
 			_begin_collect(_target_pickup)
 		elif state == State.RETURN:
@@ -122,6 +137,7 @@ func _cancel_job() -> void:
 	board.release_claim(self)
 	_path.clear()
 	_dig_tile = Vector2i(-1, -1)
+	_build_tile = Vector2i(-1, -1)
 	_target_pickup = null
 	_dig_left = 0.0
 	state = State.IDLE
@@ -138,6 +154,16 @@ func _begin_dig(tile: Vector2i) -> void:
 	state = State.DIG
 	_start_move_to_tile(stand, player_locked)
 	state = State.DIG
+
+
+func _begin_build(tile: Vector2i) -> void:
+	if cave.yard == null or not cave.yard.is_site(tile):
+		_fail_order()
+		return
+	_build_tile = tile
+	state = State.BUILD
+	_start_move_to_tile(tile, player_locked)
+	state = State.BUILD
 
 
 func _begin_collect(pickup: Pickup) -> void:
@@ -175,7 +201,7 @@ func _start_move_to_tile(tile: Vector2i, keep_lock: bool) -> void:
 		if state == State.MOVE:
 			_arrive()
 		return
-	if state != State.DIG and state != State.COLLECT and state != State.RETURN:
+	if state != State.DIG and state != State.COLLECT and state != State.RETURN and state != State.BUILD:
 		state = State.MOVE
 
 
@@ -196,6 +222,8 @@ func _process(delta: float) -> void:
 	match state:
 		State.DIG:
 			_tick_dig(delta)
+		State.BUILD:
+			_tick_build(delta)
 		State.COLLECT:
 			_tick_collect()
 		State.RETURN:
@@ -209,6 +237,8 @@ func _pose_name() -> String:
 	if _is_walking():
 		return "walk" if carrying == "" else "carry"
 	if state == State.DIG and _dig_left > 0.0:
+		return "dig"
+	if state == State.BUILD:
 		return "dig"
 	return "idle"
 
@@ -248,6 +278,8 @@ func _arrive() -> void:
 		State.MOVE:
 			state = State.IDLE
 			player_locked = false
+		State.BUILD:
+			_tick_build(0.0)
 		State.DIG:
 			if cave.world_to_tile(global_position) == _dig_tile or not cave.is_diggable(_dig_tile):
 				if not cave.is_diggable(_dig_tile):
@@ -290,6 +322,32 @@ func _finish_dig_success_or_abort() -> void:
 	state = State.IDLE
 	player_locked = false
 	cave.clear_dig_progress(self)
+	if carrying != "":
+		_begin_return()
+
+
+func _tick_build(delta: float) -> void:
+	if cave.yard == null or not cave.yard.is_site(_build_tile):
+		_finish_build()
+		return
+	if current_tile() != _build_tile:
+		_begin_build(_build_tile)
+		return
+	var site := cave.tile_to_world(_build_tile)
+	var face := Vector3(site.x, global_position.y, site.z)
+	if face.distance_to(global_position) > 0.05:
+		look_at(face, Vector3.UP)
+	if delta > 0.0:
+		cave.yard.add_progress(_build_tile, delta)
+	if cave.yard == null or not cave.yard.is_site(_build_tile):
+		_finish_build()
+
+
+func _finish_build() -> void:
+	board.complete_job_for(self)
+	_build_tile = Vector2i(-1, -1)
+	state = State.IDLE
+	player_locked = false
 	if carrying != "":
 		_begin_return()
 

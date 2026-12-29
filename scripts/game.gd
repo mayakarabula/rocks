@@ -12,6 +12,7 @@ const PRIORITY_LABELS := {
 	"dig": "Dig walls",
 	"collect_ore": "Collect ore",
 	"collect_crystal": "Collect crystals",
+	"build": "Build structures",
 }
 
 var ore: int = 0
@@ -21,7 +22,7 @@ var mission_won: bool = false
 var level_name: String = "First Pocket"
 
 ## Highest priority first. Idle miners consult this list.
-var priorities: Array[String] = ["collect_crystal", "dig", "collect_ore"]
+var priorities: Array[String] = ["collect_crystal", "build", "dig", "collect_ore"]
 
 var selected_count: int = 0
 
@@ -32,7 +33,7 @@ func reset_for_level(p_win_crystals: int, p_level_name: String) -> void:
 	win_crystals = p_win_crystals
 	mission_won = false
 	level_name = p_level_name
-	priorities = ["collect_crystal", "dig", "collect_ore"]
+	priorities = ["collect_crystal", "build", "dig", "collect_ore"]
 	selected_count = 0
 	resources_changed.emit()
 	priorities_changed.emit()
@@ -42,6 +43,16 @@ func reset_for_level(p_win_crystals: int, p_level_name: String) -> void:
 func add_ore(amount: int = 1) -> void:
 	ore += amount
 	resources_changed.emit()
+
+
+func spend_ore(amount: int) -> bool:
+	if amount <= 0:
+		return true
+	if ore < amount:
+		return false
+	ore -= amount
+	resources_changed.emit()
+	return true
 
 
 func add_crystal(amount: int = 1) -> void:

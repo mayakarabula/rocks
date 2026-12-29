@@ -17,6 +17,22 @@ func setup(p_cave: CaveWorld) -> void:
 	cave.tile_blocked.connect(_on_tile_blocked)
 
 
+func enqueue_build(tile: Vector2i) -> void:
+	if cave.yard == null or not cave.yard.is_site(tile):
+		return
+	if _has_build(tile):
+		return
+	jobs.append({
+		"id": _next_id,
+		"kind": "build",
+		"tile": tile,
+		"pickup": null,
+		"claimed_by": null,
+	})
+	_next_id += 1
+	jobs_changed.emit()
+
+
 func enqueue_dig(tile: Vector2i) -> void:
 	if not cave.is_mineable_now(tile):
 		return
@@ -53,9 +69,17 @@ func _on_tile_blocked(tile: Vector2i) -> void:
 	_remove_digs_at(tile)
 	# Drop unreachable collect jobs targeting this tile; miners will repath later.
 	for i in range(jobs.size() - 1, -1, -1):
-		if jobs[i]["tile"] == tile and str(jobs[i]["kind"]).begins_with("collect"):
+		var kind := str(jobs[i]["kind"])
+		if jobs[i]["tile"] == tile and (kind.begins_with("collect") or kind == "build"):
 			jobs.remove_at(i)
 	jobs_changed.emit()
+
+
+func _has_build(tile: Vector2i) -> bool:
+	for job in jobs:
+		if job["kind"] == "build" and job["tile"] == tile:
+			return true
+	return false
 
 
 func _has_dig(tile: Vector2i) -> bool:
@@ -100,6 +124,8 @@ func claim_best_job(miner: Node3D) -> Dictionary:
 			continue
 		if job["kind"] == "dig" and not cave.is_diggable(job["tile"]):
 			continue
+		if job["kind"] == "build" and (cave.yard == null or not cave.yard.is_site(job["tile"])):
+			continue
 		if str(job["kind"]).begins_with("collect"):
 			var pickup: Node = job["pickup"]
 			if pickup == null or not is_instance_valid(pickup) or pickup.collected:
@@ -135,6 +161,9 @@ func _cleanup_stale() -> void:
 	for i in range(jobs.size() - 1, -1, -1):
 		var job: Dictionary = jobs[i]
 		if job["kind"] == "dig" and not cave.is_diggable(job["tile"]):
+			jobs.remove_at(i)
+			changed = true
+		elif job["kind"] == "build" and (cave.yard == null or not cave.yard.is_site(job["tile"])):
 			jobs.remove_at(i)
 			changed = true
 		elif str(job["kind"]).begins_with("collect"):

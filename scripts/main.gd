@@ -363,6 +363,24 @@ func _shot_build(path: String) -> void:
 	if not cave.yard.place(BuildYard.LIGHT, lamp):
 		lamp = start + Vector2i(-2, -1)
 		cave.yard.place(BuildYard.LIGHT, lamp)
+	# One unfinished site, so the shot shows construction as well as finished work.
+	Game.add_ore(BuildYard.LIGHT_COST)
+	var site := Vector2i(-1, -1)
+	for radius in range(1, 5):
+		for y in range(start.y - radius, start.y + radius + 1):
+			for x in range(start.x - radius, start.x + radius + 1):
+				var tile := Vector2i(x, y)
+				if cave.yard.commit_reason(BuildYard.LIGHT, tile) == "":
+					site = tile
+					break
+			if site.x >= 0:
+				break
+		if site.x >= 0:
+			break
+	if site.x >= 0 and cave.yard.queue_site(BuildYard.LIGHT, site):
+		cave.yard.add_progress(site, BuildYard.LIGHT_TIME * 0.4)
+		miners[1].global_position = cave.tile_to_world(site) + Vector3(0.85, 0, 0.35)
+		miners[1].order_build(site)
 	if not path_tiles.is_empty():
 		miners[0].global_position = cave.tile_to_world(path_tiles[0])
 		miners[0].order_move(path_tiles[path_tiles.size() - 1])
@@ -555,7 +573,7 @@ func _run_smoke() -> void:
 	if cave.level.width != 24 or cave.level.height != 24:
 		_smoke_fail("expected 24x24 cave")
 		return
-	if not _smoke_builds():
+	if not await _smoke_builds():
 		return
 	# Find a loose wall next to the start chamber and dig it.
 	var start := cave.world_to_tile(cave.base_center())
@@ -627,20 +645,53 @@ func _smoke_builds() -> bool:
 			return false
 	var light_tile := _smoke_open_tile(start, true)
 	var path_tile := _smoke_open_tile(start, false)
-	if light_tile.x < 0 or not yard.place(BuildYard.LIGHT, light_tile):
-		_smoke_fail("could not place a light pod near the Tool Store")
+	if light_tile.x < 0 or yard.commit_reason(BuildYard.LIGHT, light_tile) != "Need %d ore" % BuildYard.LIGHT_COST:
+		_smoke_fail("a light pod site must cost ore")
 		return false
-	if path_tile.x < 0 or path_tile == light_tile or not yard.place(BuildYard.PATH, path_tile):
-		_smoke_fail("could not place a path")
+	Game.add_ore(BuildYard.LIGHT_COST + BuildYard.PATH_COST)
+	if not yard.queue_site(BuildYard.LIGHT, light_tile):
+		_smoke_fail("could not mark a light pod site near the Tool Store")
+		return false
+	if Game.ore != BuildYard.PATH_COST or yard.is_site(light_tile) == false or yard.built_count(BuildYard.LIGHT) != 0:
+		_smoke_fail("marking a light pod did not spend ore and leave a site")
+		return false
+	if path_tile.x < 0 or path_tile == light_tile or not yard.queue_site(BuildYard.PATH, path_tile):
+		_smoke_fail("could not mark a path site")
 		return false
 	if yard.reject_reason(BuildYard.PATH, light_tile) == "":
 		_smoke_fail("a tile accepted two builds")
 		return false
 	miners[0].global_position = cave.tile_to_world(path_tile)
+	if not is_equal_approx(miners[0]._move_scale(), 1.0):
+		_smoke_fail("an unfinished path sped the miner")
+		return false
+	miners[0].order_build(path_tile)
+	var path_done := false
+	for i in 600:
+		await get_tree().process_frame
+		if yard.has_path(path_tile):
+			path_done = true
+			break
+	if not path_done:
+		_smoke_fail("miner did not construct the path")
+		return false
+	miners[0].global_position = cave.tile_to_world(path_tile)
 	if not is_equal_approx(miners[0]._move_scale(), BuildYard.PATH_SPEED):
 		_smoke_fail("paths did not speed the miner")
 		return false
+	miners[1].global_position = cave.tile_to_world(light_tile)
+	miners[1].order_build(light_tile)
+	var light_done := false
+	for i in 600:
+		await get_tree().process_frame
+		if yard.built_count(BuildYard.LIGHT) >= 1 and not yard.is_site(light_tile):
+			light_done = true
+			break
+	if not light_done:
+		_smoke_fail("miner did not construct the light pod")
+		return false
 	miners[0].global_position = cave.base_center()
+	miners[1].global_position = cave.base_center() + Vector3(1.2, 0, 0)
 	var opened := 0
 	var far := _smoke_far_floor()
 	while far.x < 0 and opened < 60:
@@ -661,6 +712,16 @@ func _smoke_builds() -> bool:
 		return false
 	if not yard.place(BuildYard.LIGHT, far):
 		_smoke_fail("a chained light pod was rejected")
+		return false
+	var refund_tile := _smoke_open_tile(start, false)
+	var ore_before := Game.ore
+	Game.add_ore(BuildYard.PATH_COST)
+	if refund_tile.x < 0 or not yard.queue_site(BuildYard.PATH, refund_tile):
+		_smoke_fail("could not mark a path for the landslide refund")
+		return false
+	cave.collapse_tile(refund_tile)
+	if yard.is_site(refund_tile) or Game.ore != ore_before + BuildYard.PATH_COST:
+		_smoke_fail("a landslide did not refund an unfinished path")
 		return false
 	cave.collapse_tile(path_tile)
 	if yard.has_path(path_tile):
