@@ -55,12 +55,13 @@ var _anim_frame: int = -1
 var _pose: String = "idle"
 
 static var _grit_texture: Texture2D
+static var _worn: StandardMaterial3D
 
 
 func build(p_suit: Color, seed_value: int = 0) -> void:
 	suit_color = p_suit
 	_seed = seed_value
-	_plate = _plate_material()
+	_plate = worn_material()
 
 	_hips = _pivot("Hips", Vector3(0, HIP_Y, 0))
 	_torso = _pivot("Torso", Vector3(0, 0.06, 0), _hips)
@@ -107,8 +108,8 @@ func show_carry(kind: String) -> void:
 		_carry_glow.light_color = Palette.AMBER
 		_carry_glow.light_energy = 0.8
 	else:
-		_carry.mesh = _crystal_cluster()
-		_carry.material_override = _crystal_material()
+		_carry.mesh = RockFactory.crystal_mesh()
+		_carry.material_override = RockFactory.material_for("crystal_glow")
 		_carry.scale = Vector3.ONE
 		_carry_glow.light_color = Palette.ORANGE
 		_carry_glow.light_energy = 0.8
@@ -580,7 +581,7 @@ func _add_mesh(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material, rot_deg 
 	return mi
 
 
-func _matte(color: Color) -> StandardMaterial3D:
+static func _matte(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.roughness = 1.0
@@ -590,14 +591,16 @@ func _matte(color: Color) -> StandardMaterial3D:
 	return mat
 
 
-func _plate_material() -> StandardMaterial3D:
-	var mat := _matte(Color.WHITE)
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.albedo_texture = _grit()
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE * 2.6
-	return mat
+## Vertex-coloured, scuffed surface shared by miners and cave clutter.
+static func worn_material() -> StandardMaterial3D:
+	if _worn == null:
+		_worn = _matte(Color.WHITE)
+		_worn.vertex_color_use_as_albedo = true
+		_worn.vertex_color_is_srgb = true
+		_worn.albedo_texture = _grit()
+		_worn.uv1_triplanar = true
+		_worn.uv1_scale = Vector3.ONE * 2.6
+	return _worn
 
 
 ## Worn paint, multiplied over the vertex colours: soot, rust blooms and scratches.
@@ -645,51 +648,6 @@ func _glow_material(color: Color, energy: float) -> StandardMaterial3D:
 	mat.emission = color
 	mat.emission_energy_multiplier = energy
 	return mat
-
-
-func _crystal_material() -> StandardMaterial3D:
-	var mat := _matte(Color.WHITE)
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	return mat
-
-
-## Helmet-sized cluster. Facets carry their own orange-to-white tones, so it
-## glows without clipping to a flat white blob.
-func _crystal_cluster() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tones := [
-		Palette.ORANGE,
-		Palette.ORANGE.lerp(Palette.WHITE, 0.62),
-		Palette.ORANGE.lerp(Palette.AMBER, 0.6),
-		Palette.ORANGE.lerp(Palette.WHITE, 0.32),
-		Palette.ORANGE_DIM.lerp(Palette.ORANGE, 0.45),
-	]
-	var shards := [
-		[Vector3(0, -0.02, 0), Vector3(0, 0, 0.10), 0.095, 0.27],
-		[Vector3(-0.06, -0.03, -0.01), Vector3(0.1, 0, 0.62), 0.062, 0.19],
-		[Vector3(0.06, -0.03, -0.02), Vector3(-0.2, 0, -0.55), 0.068, 0.20],
-	]
-	for shard in shards:
-		var xform := Transform3D(Basis.from_euler(shard[1]), shard[0])
-		var radius: float = shard[2]
-		var height: float = shard[3]
-		for i in 5:
-			var a := Vector3(cos(TAU * i / 5.0), 0, sin(TAU * i / 5.0)) * radius
-			var b := Vector3(cos(TAU * (i + 1) / 5.0), 0, sin(TAU * (i + 1) / 5.0)) * radius
-			var shoulder := Vector3(0, height * 0.55, 0)
-			var tip := Vector3(0, height, 0)
-			var root := Vector3(0, -radius * 0.9, 0)
-			st.set_color(tones[i])
-			for v in [a, b + shoulder, b, a, a + shoulder, b + shoulder, root, a, b]:
-				st.add_vertex(xform * v)
-			st.set_color((tones[(i + 1) % 5] as Color).lerp(Palette.WHITE, 0.25))
-			for v in [a + shoulder, tip, b + shoulder]:
-				st.add_vertex(xform * v)
-	st.generate_normals()
-	return st.commit()
 
 
 func _beam_material() -> ShaderMaterial:

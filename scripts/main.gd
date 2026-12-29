@@ -252,6 +252,16 @@ func _run_launch_hooks() -> void:
 		await _shot_dig(_shot_path(args, "--digshot", "/tmp/rocks_dig.png"))
 	elif args.has("--carryshot"):
 		await _shot_carry(_shot_path(args, "--carryshot", "/tmp/rocks_carry.png"))
+	elif args.has("--lookat"):
+		# --lookat x,y,distance,pitch,yaw path
+		var idx := args.find("--lookat")
+		var v := str(args[idx + 1]).split_floats(",")
+		camera_rig.position = Vector3(v[0], 0, v[1]) * _level.tile_size
+		camera_rig.distance = v[2]
+		camera_rig.pitch = deg_to_rad(v[3])
+		camera_rig.yaw = deg_to_rad(v[4])
+		hud.visible = false
+		await _capture_screenshot(str(args[idx + 2]))
 	elif args.has("--workshot"):
 		await _shot_work(_shot_path(args, "--workshot", "/tmp/rocks_work.png"))
 	elif args.has("--helmshot"):

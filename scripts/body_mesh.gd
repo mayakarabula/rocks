@@ -8,6 +8,9 @@ extends RefCounted
 ## Which loft ends to close. Ends tucked inside another part stay open.
 enum { NONE = 0, TOP = 1, BOTTOM = 2, BOTH = 3 }
 
+## Applied to everything added after it is set, for merging many props.
+var place := Transform3D.IDENTITY
+
 var _st := SurfaceTool.new()
 var _group: int = 0
 var _seed: int = 0
@@ -99,6 +102,38 @@ func strap(points: Array, width: float, color: Color, dirt := 0.25) -> void:
 		_tri(a - half, b + half, a + half, ca, cb, ca)
 
 
+## Four-sided pipe, cable or handle through a list of points.
+func tube(points: Array, radius: float, color: Color, dirt := 0.2) -> void:
+	_group += 1
+	_st.set_smooth_group(_group)
+	for i in points.size() - 1:
+		var a: Vector3 = points[i]
+		var b: Vector3 = points[i + 1]
+		var along := (b - a).normalized()
+		var side := (Vector3.RIGHT if absf(along.y) > 0.8 else Vector3.UP).cross(along).normalized()
+		var up := along.cross(side)
+		var ring := [side * radius, up * radius, -side * radius, -up * radius]
+		var ca := _soil(color, dirt, i)
+		var cb := _soil(color, dirt, i + 1)
+		for k in 4:
+			var p: Vector3 = ring[k]
+			var q: Vector3 = ring[(k + 1) % 4]
+			_tri(a + p, b + p, a + q, ca, cb, ca)
+			_tri(a + q, b + p, b + q, ca, cb, cb)
+
+
+## Ragged flat patch facing up, for spills.
+func disc(center: Vector3, radius: float, color: Color) -> void:
+	_group += 1
+	_st.set_smooth_group(-1)
+	for i in 9:
+		var a := TAU * i / 9.0
+		var b := TAU * (i + 1) / 9.0
+		var ra := radius * (0.86 + 0.14 * sin(a * 3.0 + center.x * 9.0))
+		var rb := radius * (0.86 + 0.14 * sin(b * 3.0 + center.x * 9.0))
+		_tri(center, center + Vector3(cos(a) * ra, 0, sin(a) * ra), center + Vector3(cos(b) * rb, 0, sin(b) * rb), color, color, color)
+
+
 func _cap(points: PackedVector3Array, tints: PackedColorArray, bottom: bool) -> void:
 	_st.set_smooth_group(-1)
 	for s in range(1, points.size() - 1):
@@ -111,11 +146,11 @@ func _cap(points: PackedVector3Array, tints: PackedColorArray, bottom: bool) -> 
 func _tri(a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, cc: Color) -> void:
 	_triangles += 1
 	_st.set_color(ca)
-	_st.add_vertex(a)
+	_st.add_vertex(place * a)
 	_st.set_color(cb)
-	_st.add_vertex(b)
+	_st.add_vertex(place * b)
 	_st.set_color(cc)
-	_st.add_vertex(c)
+	_st.add_vertex(place * c)
 
 
 func _soil(color: Color, amount: float, salt: int) -> Color:

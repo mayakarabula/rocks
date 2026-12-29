@@ -30,7 +30,7 @@ func _process(delta: float) -> void:
 				Game.show_toast("The wall is rumbling — landslide incoming!")
 		"rumble":
 			_rumble_left -= delta
-			cave.rumble_tile(_target, int(_elapsed * 10.0) % 2 == 0)
+			cave.rumble_tile(int(_elapsed * 10.0) % 2 == 0)
 			if _rumble_left <= 0.0:
 				_collapse()
 				_phase = "done"
