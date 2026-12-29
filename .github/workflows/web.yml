@@ -14,6 +14,7 @@ permissions:
 jobs:
   export:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,8 +35,10 @@ jobs:
       - name: Headless smoke test
         run: |
           set -euo pipefail
-          godot --headless --path . --quit
-          godot --headless --path . -- --smoke
+          # A fresh checkout has no class cache, so scripts fail to parse without this.
+          timeout 300 godot --headless --path . --import
+          timeout 300 godot --headless --path . -- --smoke | tee smoke.log
+          grep -q "SMOKE_OK" smoke.log
 
       - name: Export Web
         run: |

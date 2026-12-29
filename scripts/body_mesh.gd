@@ -1,0 +1,124 @@
+class_name BodyMesh
+extends RefCounted
+
+## Builds one vertex-coloured mesh per bone out of lofted cross-sections, so
+## limbs and clothing taper like a body instead of reading as stacked primitives.
+## Grime is baked into the vertex colours; all bones can share one material.
+
+## Which loft ends to close. Ends tucked inside another part stay open.
+enum { NONE = 0, TOP = 1, BOTTOM = 2, BOTH = 3 }
+
+var _st := SurfaceTool.new()
+var _group: int = 0
+var _seed: int = 0
+var _triangles: int = 0
+
+
+func _init(seed_value: int = 0) -> void:
+	_seed = seed_value
+	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+
+func commit() -> ArrayMesh:
+	_st.generate_normals()
+	return _st.commit()
+
+
+func triangle_count() -> int:
+	return _triangles
+
+
+## rings: Array of [y, radius_x, radius_z, offset_x, offset_z], ordered top to bottom.
+## squareness 0 is an ellipse, 1 is close to a box.
+## dirt_top / dirt_bottom are 0..1 grime amounts blended along the length.
+func loft(rings: Array, color: Color, dirt_top := 0.1, dirt_bottom := 0.3, segments := 8, squareness := 0.0, xform := Transform3D.IDENTITY, caps := NONE) -> void:
+	_group += 1
+	_st.set_smooth_group(_group)
+	var y_top: float = rings[0][0]
+	var y_span: float = maxf(absf(y_top - float(rings[rings.size() - 1][0])), 0.001)
+	var loops: Array[PackedVector3Array] = []
+	var tints: Array[PackedColorArray] = []
+	for r in rings.size():
+		var ring: Array = rings[r]
+		var points := PackedVector3Array()
+		var colors := PackedColorArray()
+		var along: float = absf(y_top - float(ring[0])) / y_span
+		for s in segments:
+			var angle := TAU * (float(s) + 0.5) / float(segments)
+			var c := cos(angle)
+			var n := sin(angle)
+			var stretch := lerpf(1.0, 1.0 / maxf(absf(c), absf(n)), squareness)
+			points.append(xform * Vector3(
+				float(ring[3]) + c * stretch * float(ring[1]),
+				float(ring[0]),
+				float(ring[4]) + n * stretch * float(ring[2])))
+			colors.append(_soil(color, lerpf(dirt_top, dirt_bottom, along), r * 31 + s))
+		loops.append(points)
+		tints.append(colors)
+	for r in rings.size() - 1:
+		for s in segments:
+			var t := (s + 1) % segments
+			_tri(loops[r][s], loops[r + 1][s], loops[r][t], tints[r][s], tints[r + 1][s], tints[r][t])
+			_tri(loops[r][t], loops[r + 1][s], loops[r + 1][t], tints[r][t], tints[r + 1][s], tints[r + 1][t])
+	if caps & TOP:
+		_cap(loops[0], tints[0], false)
+	if caps & BOTTOM:
+		_cap(loops[loops.size() - 1], tints[tints.size() - 1], true)
+
+
+func box(center: Vector3, size: Vector3, color: Color, dirt := 0.2, basis := Basis.IDENTITY) -> void:
+	_group += 1
+	_st.set_smooth_group(-1)
+	var h := size * 0.5
+	var corners := PackedVector3Array()
+	var tints := PackedColorArray()
+	for i in 8:
+		var local := Vector3(
+			h.x if i & 1 else -h.x,
+			h.y if i & 2 else -h.y,
+			h.z if i & 4 else -h.z)
+		corners.append(center + basis * local)
+		tints.append(_soil(color, dirt if i & 2 else minf(dirt + 0.15, 1.0), _group * 17 + i))
+	for face in [[0, 2, 3, 1], [5, 7, 6, 4], [4, 6, 2, 0], [1, 3, 7, 5], [2, 6, 7, 3], [4, 0, 1, 5]]:
+		_tri(corners[face[0]], corners[face[2]], corners[face[1]], tints[face[0]], tints[face[2]], tints[face[1]])
+		_tri(corners[face[0]], corners[face[3]], corners[face[2]], tints[face[0]], tints[face[3]], tints[face[2]])
+
+
+## Webbing or cable as a flat ribbon. It faces along cross(+X, direction), so
+## order points bottom to top on the back and top to bottom on the front.
+func strap(points: Array, width: float, color: Color, dirt := 0.25) -> void:
+	_group += 1
+	_st.set_smooth_group(_group)
+	var half := Vector3.RIGHT * width * 0.5
+	for i in points.size() - 1:
+		var a: Vector3 = points[i]
+		var b: Vector3 = points[i + 1]
+		var ca := _soil(color, dirt, i)
+		var cb := _soil(color, dirt, i + 1)
+		_tri(a - half, b - half, b + half, ca, cb, cb)
+		_tri(a - half, b + half, a + half, ca, cb, ca)
+
+
+func _cap(points: PackedVector3Array, tints: PackedColorArray, bottom: bool) -> void:
+	_st.set_smooth_group(-1)
+	for s in range(1, points.size() - 1):
+		if not bottom:
+			_tri(points[0], points[s], points[s + 1], tints[0], tints[s], tints[s + 1])
+		else:
+			_tri(points[0], points[s + 1], points[s], tints[0], tints[s + 1], tints[s])
+
+
+func _tri(a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, cc: Color) -> void:
+	_triangles += 1
+	_st.set_color(ca)
+	_st.add_vertex(a)
+	_st.set_color(cb)
+	_st.add_vertex(b)
+	_st.set_color(cc)
+	_st.add_vertex(c)
+
+
+func _soil(color: Color, amount: float, salt: int) -> Color:
+	var n := float(absi(hash(Vector2i(salt + _group * 131, _seed))) % 1000) / 999.0
+	var dust := Palette.SLATE.lerp(Palette.GRAY, 0.25)
+	return color.lerp(dust, clampf(amount * lerpf(0.55, 1.35, n), 0.0, 0.92)).darkened(n * 0.10)

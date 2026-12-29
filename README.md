@@ -17,7 +17,7 @@ The project uses the **GL Compatibility** renderer so the same scenes work on de
 Headless check:
 
 ```bash
-godot --headless --path . --quit
+godot --headless --path . --import
 godot --headless --path . -- --smoke
 godot --path . -- --ps2-height 270
 ```
@@ -106,7 +106,8 @@ docs/art-direction.md  Palette hex values and rendering notes
 shaders/crt_grade.gdshader  Bayer dither, light banding, and scanline grade
 shaders/headlamp_beam.gdshader  Cheap additive headlamp cone with dithered falloff
   miner.gd             Units, path following, dig/carry
-  miner_rig.gd         Procedural miner mesh, drill, headlamp, stepped poses
+  miner_rig.gd         Humanoid robot miner: plating, drill, headlamp, IK poses
+  body_mesh.gd         Lofted, grime-tinted mesh builder
   task_board.gd        Job queue
   camera_rig.gd        Angled RTS camera
   input_controller.gd  Mouse, keyboard, touch

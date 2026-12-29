@@ -27,7 +27,7 @@ func setup(p_cave: CaveWorld, p_store: ToolStore, p_board: TaskBoard, world_pos:
 	board = p_board
 	_variant = variant
 	position = world_pos + Vector3(0, 0.0, 0)
-	# Keep miners small relative to the cave. Old rig used 1.25 on a taller blockout.
+	# Keep miners small relative to the cave.
 	scale = Vector3.ONE * 1.12
 	_build_visual()
 
@@ -36,18 +36,18 @@ func _build_visual() -> void:
 	_rig = MinerRig.new()
 	_rig.name = "Rig"
 	add_child(_rig)
-	_rig.build(_suit_color())
+	_rig.build(_suit_color(), _variant * 100)
 	_apply_selection_look()
 
 
 func _suit_color() -> Color:
 	match _variant % 3:
 		0:
-			return Palette.ORANGE.lerp(Palette.CONCRETE, 0.38)
+			return Palette.ORANGE_DIM.lerp(Palette.GRAY, 0.18)
 		1:
-			return Palette.BONE
+			return Palette.BONE.lerp(Palette.CONCRETE, 0.38)
 		_:
-			return Palette.ORANGE_DIM.lerp(Palette.BONE, 0.22)
+			return Palette.AMBER.lerp(Palette.GUNMETAL, 0.22)
 
 
 func set_selected(value: bool) -> void:
@@ -196,10 +196,8 @@ func _process(delta: float) -> void:
 
 
 func _pose_name() -> String:
-	if carrying != "":
-		return "carry"
 	if _is_walking():
-		return "walk"
+		return "walk" if carrying == "" else "carry"
 	if state == State.DIG and _dig_left > 0.0:
 		return "dig"
 	return "idle"
