@@ -384,10 +384,11 @@ func _shot_build(path: String) -> void:
 	if not path_tiles.is_empty():
 		miners[0].global_position = cave.tile_to_world(path_tiles[0])
 		miners[0].order_move(path_tiles[path_tiles.size() - 1])
-	camera_rig.position = cave.base_center() + Vector3(0, 0, -2.0)
-	camera_rig.distance = 11.0
-	camera_rig.pitch = deg_to_rad(-42.0)
-	camera_rig.yaw = deg_to_rad(35.0)
+	var focus := path_tiles[path_tiles.size() - 1] if not path_tiles.is_empty() else start
+	camera_rig.position = cave.tile_to_world(focus)
+	camera_rig.distance = 6.8
+	camera_rig.pitch = deg_to_rad(-52.0)
+	camera_rig.yaw = deg_to_rad(40.0)
 	await get_tree().create_timer(0.45).timeout
 	await _capture_screenshot(path, 0.05)
 

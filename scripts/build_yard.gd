@@ -237,20 +237,45 @@ func _rebuild_ghost(kind: String, ok: bool) -> void:
 
 
 func _draw_path(root: Node3D, ghost: bool, ok: bool = true) -> void:
-	var slab := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(1.72, 0.06, 1.72)
-	slab.mesh = mesh
-	slab.position = Vector3(0, 0.05, 0)
-	slab.material_override = _path_material(ghost, ok)
-	root.add_child(slab)
-	var stripe := MeshInstance3D.new()
-	var stripe_mesh := BoxMesh.new()
-	stripe_mesh.size = Vector3(0.22, 0.02, 1.45)
-	stripe.mesh = stripe_mesh
-	stripe.position = Vector3(0, 0.09, 0)
-	stripe.material_override = _path_material(ghost, ok, true)
-	root.add_child(stripe)
+	if ghost:
+		var slab := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(1.72, 0.06, 1.72)
+		slab.mesh = mesh
+		slab.position = Vector3(0, 0.05, 0)
+		slab.material_override = _path_material(true, ok)
+		root.add_child(slab)
+		var stripe := MeshInstance3D.new()
+		var stripe_mesh := BoxMesh.new()
+		stripe_mesh.size = Vector3(1.45, 0.02, 0.22)
+		stripe.mesh = stripe_mesh
+		stripe.position = Vector3(0, 0.09, 0)
+		stripe.material_override = _path_material(true, ok, true)
+		root.add_child(stripe)
+		return
+	# Same plate language as the Tool Store deck: seams, corner bolts, tread.
+	# The orange line runs across the plate and stays readable at gameplay zoom.
+	var body := BodyMesh.new(tile_seed(root.position))
+	body.grime = 1.05
+	var plate := Palette.SLATE.lerp(Palette.GUNMETAL, 0.55)
+	body.box(Vector3(0, 0.035, 0), Vector3(1.78, 0.05, 1.78), plate, 0.4)
+	body.box(Vector3(0, 0.062, 0), Vector3(1.62, 0.02, 1.62), plate.lightened(0.08), 0.3)
+	for x in [-0.84, 0.84]:
+		body.box(Vector3(x, 0.05, 0), Vector3(0.05, 0.04, 1.78), Palette.BLACK, 0.2)
+	for z in [-0.84, 0.84]:
+		body.box(Vector3(0, 0.05, z), Vector3(1.78, 0.04, 0.05), Palette.BLACK, 0.2)
+	for x in [-0.68, 0.68]:
+		for z in [-0.68, 0.68]:
+			body.box(Vector3(x, 0.078, z), Vector3(0.08, 0.02, 0.08), Palette.CONCRETE, 0.25)
+	for i in 5:
+		var z := -0.52 + float(i) * 0.26
+		body.box(Vector3(-0.42, 0.076, z), Vector3(0.28, 0.012, 0.05), plate.lightened(0.16), 0.2)
+		body.box(Vector3(0.42, 0.076, z), Vector3(0.28, 0.012, 0.05), plate.lightened(0.16), 0.2)
+	body.box(Vector3(0, 0.082, 0), Vector3(1.48, 0.018, 0.20), Palette.ORANGE.lerp(Palette.ORANGE_DIM, 0.35), 0.22)
+	var mi := MeshInstance3D.new()
+	mi.mesh = body.commit()
+	mi.material_override = MinerRig.worn_material()
+	root.add_child(mi)
 
 
 func _draw_light(root: Node3D, ghost: bool, ok: bool = true) -> void:
