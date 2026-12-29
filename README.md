@@ -62,6 +62,11 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Move | Right-click floor |
 | Dig | Right-click a diggable wall |
 | Queue a dig | Right-click a wall with nobody selected |
+| Build | **LIGHT** or **PATH**, then click open floor. Right-click cancels |
+| Cost | A light pod costs 3 ore. A path costs 1 ore. Ore is spent when the site is marked |
+| Construction | A miner walks to the site and builds it. Unfinished paths do not speed movement |
+| Light pods | Must stand within 3 tiles of the Tool Store or a finished light pod |
+| Paths | Miners walk about 30% faster on a finished path |
 
 ### Touch / phone
 
@@ -73,8 +78,9 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Select | Tap a miner |
 | Order | Select, then tap a wall or the floor |
 | Box select | **Box select**, or long-press then drag |
+| Build | **LIGHT** or **PATH**, then tap open floor. A miner constructs the site |
 
-A direct order always overrides automation. Idle miners then pick the highest-priority reachable job from the panel (dig, collect ore, collect crystals). Reorder that list with the UP / DN buttons. On a phone, open that panel with **JOBS**.
+A direct order always overrides automation. Idle miners then pick the highest-priority reachable job from the panel (dig, build, collect ore, collect crystals). Reorder that list with the UP / DN buttons. On a phone, open that panel with **JOBS**.
 
 ## Mission
 
@@ -108,6 +114,7 @@ shaders/headlamp_beam.gdshader  Cheap additive headlamp cone with dithered fallo
   miner.gd             Units, path following, dig/carry
   cave_terrain.gd      Chunked rock walls and floors
   cave_clutter.gd      Mining props, cables, work lights, loose stone
+  build_yard.gd        Player-built light pods and paths
   miner_rig.gd         Humanoid robot miner: plating, drill, headlamp, IK poses
   body_mesh.gd         Lofted, grime-tinted mesh builder
   task_board.gd        Job queue

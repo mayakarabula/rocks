@@ -118,8 +118,8 @@ func show_carry(kind: String) -> void:
 		_carry_glow.light_energy = 0.8
 
 
-func tick(delta: float, pose: String) -> void:
-	_anim_time += delta
+func tick(delta: float, pose: String, speed_scale: float = 1.0) -> void:
+	_anim_time += delta * speed_scale
 	var frame := int(_anim_time * ANIM_FPS)
 	if frame == _anim_frame and pose == _pose:
 		return
