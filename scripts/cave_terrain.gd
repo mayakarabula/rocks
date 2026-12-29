@@ -296,6 +296,9 @@ func _emit_floor(tile: Vector2i, surface: Surface) -> void:
 				d = minf(d, sqrt(dx * dx + dz * dz))
 			# Soot gathers under the walls; traffic polishes the middle.
 			var shade := lerpf(0.36, 0.74, smoothstep(0.0, 0.9, d)) + _bulk.get_noise_2d(p.x, p.z) * 0.24
+			# Deck plates stay a little darker than the old clean pad, closer to the cave floor.
+			if cave.is_base_deck(tile):
+				shade *= 0.82
 			shade = clampf(shade, 0.3, 1.0)
 			points.append(p)
 			tints.append(Color(shade * 0.92, shade * 0.96, shade))

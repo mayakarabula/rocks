@@ -229,7 +229,7 @@ static func _ground_texel(kind: String, x: int, y: int, layers: Dictionary) -> C
 static func _deck_texel(x: int, y: int, patch: float, grit: float) -> Color:
 	var u := x % 32
 	var v := y % 32
-	var c := Palette.GUNMETAL.lerp(Palette.GRAY, 0.25 + patch * 0.45)
+	var c := Palette.SLATE.lerp(Palette.GUNMETAL, 0.45 + patch * 0.35)
 	if u == 0 or v == 0:
 		return Palette.BLACK
 	if u == 1 or v == 1:
