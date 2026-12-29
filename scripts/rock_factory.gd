@@ -107,10 +107,9 @@ static func material_for(kind: String) -> StandardMaterial3D:
 			mat.albedo_texture = _texture_for("hazard")
 			mat.uv1_triplanar = false
 		"select":
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			mat.albedo_color = Palette.ORANGE
-			mat.emission_enabled = true
-			mat.emission = Palette.ORANGE
-			mat.emission_energy_multiplier = 0.55
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			mat.uv1_triplanar = false
 		_:
 			mat.albedo_color = Palette.GRAY

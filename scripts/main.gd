@@ -190,6 +190,7 @@ func _process(delta: float) -> void:
 	if _assign_timer <= 0.0:
 		_assign_timer = 0.28
 		_assign_idle_miners()
+	_refresh_dig_markers()
 
 
 func _assign_idle_miners() -> void:
@@ -208,8 +209,12 @@ func _assign_idle_miners() -> void:
 func _refresh_dig_markers() -> void:
 	var tiles: Array[Vector2i] = []
 	for job in board.jobs:
-		if job["kind"] == "dig":
+		if job["kind"] == "dig" and not tiles.has(job["tile"]):
 			tiles.append(job["tile"])
+	for miner in miners:
+		var tile := miner.dig_target()
+		if tile.x >= 0 and not tiles.has(tile):
+			tiles.append(tile)
 	cave.set_queued_digs(tiles)
 
 
@@ -260,6 +265,14 @@ func _run_launch_hooks() -> void:
 		await _shot_tunnel(_shot_path(args, "--tunnel", "/tmp/rocks_tunnel.png"))
 	elif args.has("--digshot"):
 		await _shot_dig(_shot_path(args, "--digshot", "/tmp/rocks_dig.png"))
+	elif args.has("--markshot"):
+		await _shot_mark(_shot_path(args, "--markshot", "/tmp/rocks_mark.png"), false)
+	elif args.has("--markfar"):
+		await _shot_mark(_shot_path(args, "--markfar", "/tmp/rocks_markfar.png"), true)
+	elif args.has("--wearshot"):
+		await _shot_wear(_shot_path(args, "--wearshot", "/tmp/rocks_wear.png"), 0.38)
+	elif args.has("--wearlate"):
+		await _shot_wear(_shot_path(args, "--wearlate", "/tmp/rocks_wearlate.png"), 0.12)
 	elif args.has("--carryshot"):
 		await _shot_carry(_shot_path(args, "--carryshot", "/tmp/rocks_carry.png"))
 	elif args.has("--lookat"):
@@ -328,6 +341,64 @@ func _dim_for_tunnel_shot() -> void:
 		for child in store.get_children():
 			if child is OmniLight3D:
 				(child as OmniLight3D).light_energy *= 0.15
+
+
+func _shot_mark(path: String, far: bool) -> void:
+	var start := cave.world_to_tile(cave.base_center())
+	var marked := 0
+	for radius in range(1, 8):
+		for y in range(start.y - radius, start.y + radius + 1):
+			for x in range(start.x - radius, start.x + radius + 1):
+				var tile := Vector2i(x, y)
+				if cave.is_diggable(tile) and cave.is_reachable_stand(start, tile):
+					board.enqueue_dig(tile)
+					marked += 1
+					if marked >= 4:
+						break
+			if marked >= 4:
+				break
+		if marked >= 4:
+			break
+	if far:
+		camera_rig.position = cave.base_center()
+		camera_rig.distance = 16.0
+		camera_rig.pitch = deg_to_rad(-48.0)
+		camera_rig.yaw = deg_to_rad(42.0)
+	else:
+		camera_rig.position = cave.tile_to_world(Vector2i(11, 18))
+		camera_rig.distance = 8.4
+		camera_rig.pitch = deg_to_rad(-32.0)
+		camera_rig.yaw = deg_to_rad(18.0)
+	hud.visible = false
+	await _capture_screenshot(path, 0.35)
+
+
+func _shot_wear(path: String, remain: float) -> void:
+	var start := cave.world_to_tile(cave.base_center())
+	var wall := _find_nearby_diggable(start)
+	if wall.x >= 0:
+		var stand := cave.adjacent_open(wall, start)
+		if stand.x >= 0:
+			miners[0].global_position = cave.tile_to_world(stand)
+		miners[0].order_dig(wall)
+		miners[0].set_selected(true)
+		camera_rig.position = cave.tile_to_world(wall) + Vector3(-1.4, 0, 1.2)
+		camera_rig.yaw = deg_to_rad(40.0)
+	camera_rig.distance = 6.4
+	camera_rig.pitch = deg_to_rad(-28.0)
+	for i in miners.size():
+		if i > 0:
+			miners[i].player_locked = true
+			miners[i].global_position = cave.base_center() + Vector3(3.5, 0, 3.5)
+	var total := cave.dig_time(wall) if wall.x >= 0 else 1.0
+	for i in 360:
+		await get_tree().process_frame
+		if miners[0].state == Miner.State.DIG and miners[0]._dig_left > 0.0 and miners[0]._dig_left < total * remain:
+			break
+	# Step the miner aside so the darkened face is visible.
+	miners[0].global_position += Vector3(1.6, 0, 1.1)
+	hud.visible = false
+	await _capture_screenshot(path, 0.05)
 
 
 func _shot_dig(path: String) -> void:

@@ -64,6 +64,12 @@ func current_tile() -> Vector2i:
 	return cave.world_to_tile(global_position)
 
 
+func dig_target() -> Vector2i:
+	if state == State.DIG and cave != null and cave.is_diggable(_dig_tile):
+		return _dig_tile
+	return Vector2i(-1, -1)
+
+
 func is_idle() -> bool:
 	return state == State.IDLE and not player_locked and carrying == ""
 
@@ -75,6 +81,8 @@ func order_move(tile: Vector2i) -> void:
 
 
 func order_dig(tile: Vector2i) -> void:
+	if not cave.is_mineable_now(tile):
+		return
 	_cancel_job()
 	player_locked = true
 	_begin_dig(tile)
@@ -117,6 +125,8 @@ func _cancel_job() -> void:
 	_target_pickup = null
 	_dig_left = 0.0
 	state = State.IDLE
+	if cave:
+		cave.clear_dig_progress(self)
 
 
 func _begin_dig(tile: Vector2i) -> void:
@@ -257,6 +267,8 @@ func _tick_dig(delta: float) -> void:
 		_begin_dig(_dig_tile)
 		return
 	_dig_left -= delta
+	var total := cave.dig_time(_dig_tile)
+	cave.note_dig_progress(self, _dig_tile, 1.0 - clampf(_dig_left / maxf(total, 0.001), 0.0, 1.0))
 	var wall := cave.tile_to_world(_dig_tile)
 	var face := Vector3(wall.x, global_position.y, wall.z)
 	if face.distance_to(global_position) > 0.05:
@@ -271,6 +283,7 @@ func _finish_dig_success_or_abort() -> void:
 	_dig_tile = Vector2i(-1, -1)
 	state = State.IDLE
 	player_locked = false
+	cave.clear_dig_progress(self)
 	if carrying != "":
 		_begin_return()
 
