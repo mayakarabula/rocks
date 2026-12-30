@@ -174,6 +174,10 @@ func order_gather(tile: Vector2i, arrive_radius: float = 2.4) -> void:
 			state = State.IDLE
 			player_locked = false
 		return
+	# Spacing can push a parked robot a little past the edge. Leave it there,
+	# or the walk back and the push would trade it back and forth.
+	if state == State.IDLE and flat <= arrive_radius + 0.6:
+		return
 	if state == State.MOVE and not _path.is_empty():
 		var goal := cave.world_to_tile(_path[_path.size() - 1])
 		if goal == tile:

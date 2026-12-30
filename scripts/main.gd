@@ -281,6 +281,10 @@ func _flock_robots(delta: float) -> void:
 	const GAP := 1.95
 	const PUSH := 3.8
 	const HOME := 0.7
+	# Speed follows the size of the push and tiny leftovers are ignored, so
+	# opposing pushes balance out and a parked robot stands still.
+	const GAIN := 4.0
+	const REST := 0.08
 	var stand := cave.tile_to_world(stand_tile())
 	var pushes: Array[Vector3] = []
 	pushes.resize(miners.size())
@@ -308,12 +312,12 @@ func _flock_robots(delta: float) -> void:
 			var home_dist := home.length()
 			# Pull only from the edge of the stand, so cohesion does not collapse the flock.
 			if home_dist > 2.15 and home_dist < 5.0:
-				pushes[i] += home / home_dist * HOME
+				pushes[i] += home / home_dist * minf(home_dist - 2.15, 1.0) * HOME
 	for i in miners.size():
 		var push: Vector3 = pushes[i]
-		if push.length() < 0.001:
+		if push.length() < REST:
 			continue
-		miners[i].nudge_apart(push.limit_length(PUSH * delta))
+		miners[i].nudge_apart((push * GAIN).limit_length(PUSH) * delta)
 
 
 func _stack_names() -> void:
@@ -1088,6 +1092,10 @@ func _run_smoke() -> void:
 	if not await _smoke_until(func(): return _crew_clears_store(), 2.5):
 		_smoke_fail("an idle robot parked inside the Tool Store")
 		return
+	await get_tree().create_timer(2.0).timeout
+	if await _smoke_most_walked(1.0) > 0.2:
+		_smoke_fail("an idle robot keeps shuffling at the stand")
+		return
 	miners[0].global_position = stand + Vector3(4.4, 0, 0)
 	if not await _smoke_until(func(): return _flat_gap(miners[0].global_position, stand) < 2.6, 4.0):
 		_smoke_fail("an idle robot did not walk back to the stand")
@@ -1546,6 +1554,23 @@ func _crew_clears_store() -> bool:
 		if miner.can_flock() and store.push_clear(miner.global_position, miner.body_radius()).length() > 0.15:
 			return false
 	return true
+
+
+## Furthest any one robot travels in this time, counting every back and forth.
+func _smoke_most_walked(seconds: float) -> float:
+	var walked: Array[float] = []
+	var last: Array[Vector3] = []
+	for miner in miners:
+		walked.append(0.0)
+		last.append(miner.global_position)
+	var left := seconds
+	while left > 0.0:
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+		for i in miners.size():
+			walked[i] += _flat_gap(miners[i].global_position, last[i])
+			last[i] = miners[i].global_position
+	return walked.max()
 
 
 func _smoke_until(done: Callable, seconds: float) -> bool:
