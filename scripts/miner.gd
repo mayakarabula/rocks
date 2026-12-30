@@ -110,15 +110,48 @@ func order_move(tile: Vector2i) -> void:
 	_start_move_to_tile(tile, false)
 
 
-## Walk to the shared stand without taking a player lock, so a job can interrupt.
-func order_gather(tile: Vector2i) -> void:
-	if state != State.IDLE or player_locked or carrying != "" or holding_position:
+## Walk back toward the stand without taking a player lock, so a job can interrupt.
+## Stops short of the stand centre so the flock can keep robots spaced apart.
+func order_gather(tile: Vector2i, arrive_radius: float = 2.4) -> void:
+	if player_locked or carrying != "" or holding_position:
+		return
+	if state != State.IDLE and state != State.MOVE:
 		return
 	var dest := cave.tile_to_world(tile)
-	if current_tile() == tile and Vector2(global_position.x - dest.x, global_position.z - dest.z).length() < 0.08:
-		global_position = Vector3(dest.x, 0.0, dest.z)
+	var flat := Vector2(global_position.x - dest.x, global_position.z - dest.z).length()
+	if flat <= arrive_radius:
+		if state == State.MOVE:
+			_path.clear()
+			state = State.IDLE
+			player_locked = false
 		return
+	if state == State.MOVE and not _path.is_empty():
+		var goal := cave.world_to_tile(_path[_path.size() - 1])
+		if goal == tile:
+			return
 	_start_move_to_tile(tile, false)
+
+
+func can_flock() -> bool:
+	return state == State.IDLE or state == State.MOVE
+
+
+## Slide away from nearby robots. Stay on open floor, sliding along a wall if needed.
+func nudge_apart(step: Vector3) -> void:
+	if cave == null or step.length() < 0.0001:
+		return
+	var next := global_position + Vector3(step.x, 0.0, step.z)
+	next.y = 0.0
+	if not cave.is_blocked(cave.world_to_tile(next)):
+		global_position = next
+		return
+	var slide_x := Vector3(global_position.x + step.x, 0.0, global_position.z)
+	if not cave.is_blocked(cave.world_to_tile(slide_x)):
+		global_position = slide_x
+		return
+	var slide_z := Vector3(global_position.x, 0.0, global_position.z + step.z)
+	if not cave.is_blocked(cave.world_to_tile(slide_z)):
+		global_position = slide_z
 
 
 func set_name_lift(steps: int) -> void:

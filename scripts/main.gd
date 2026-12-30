@@ -159,18 +159,18 @@ func _build_world() -> void:
 	yard.unit_ready.connect(_on_unit_ready)
 	cave.yard = yard
 
-	var stand := cave.tile_to_world(stand_tile())
+	var stand := stand_tile()
 	for i in _level.miner_count:
 		var miner := Miner.new()
 		miner.name = "Miner%d" % (i + 1)
 		add_child(miner)
-		miner.setup(cave, store, board, stand, i)
+		miner.setup(cave, store, board, _stand_spawn(stand, i), i)
 		miners.append(miner)
 
 	var hauler := Hauler.new()
 	hauler.name = "Hauler"
 	add_child(hauler)
-	hauler.setup(cave, store, board, stand)
+	hauler.setup(cave, store, board, _stand_spawn(stand, _level.miner_count))
 	miners.append(hauler)
 	_stack_names()
 
@@ -209,6 +209,7 @@ func _process(delta: float) -> void:
 		_assign_timer = 0.28
 		_assign_idle_miners()
 	_gather_idle_robots()
+	_flock_robots(delta)
 	_stack_names()
 	_refresh_dig_markers()
 
@@ -226,7 +227,7 @@ func _assign_idle_miners() -> void:
 			miner.assign_job(job)
 
 
-## Open floor just in front of the Tool Store. Idle robots share this tile and overlap.
+## Open floor just in front of the Tool Store. Idle robots gather nearby and keep their distance.
 func stand_tile() -> Vector2i:
 	var start := cave.world_to_tile(cave.base_center())
 	var front := start + Vector2i(0, 1)
@@ -235,12 +236,71 @@ func stand_tile() -> Vector2i:
 	return cave.nearest_open(start)
 
 
+## Spread the starting crew around the stand so they do not begin overlapped.
+func _stand_spawn(stand: Vector2i, index: int) -> Vector3:
+	var offsets := [
+		Vector3(-1.7, 0.0, 0.2),
+		Vector3(1.7, 0.0, 0.2),
+		Vector3(-0.4, 0.0, 1.8),
+		Vector3(0.9, 0.0, -1.5),
+		Vector3(-1.8, 0.0, 1.5),
+		Vector3(1.8, 0.0, 1.5),
+	]
+	var origin := cave.tile_to_world(stand)
+	var offset: Vector3 = offsets[index % offsets.size()]
+	var pos := origin + offset
+	if cave.is_blocked(cave.world_to_tile(pos)):
+		return origin
+	return pos
+
+
 func _gather_idle_robots() -> void:
 	if not crew_gathers or Game.mission_won:
 		return
 	var stand := stand_tile()
 	for miner in miners:
 		miner.order_gather(stand)
+
+
+## Keep robots apart. Idle robots that are already near the stand also drift back toward it.
+func _flock_robots(delta: float) -> void:
+	if not crew_gathers or Game.mission_won or miners.is_empty():
+		return
+	const GAP := 1.95
+	const PUSH := 3.8
+	const HOME := 0.7
+	var stand := cave.tile_to_world(stand_tile())
+	var pushes: Array[Vector3] = []
+	pushes.resize(miners.size())
+	for i in miners.size():
+		pushes[i] = Vector3.ZERO
+		var miner := miners[i]
+		if not miner.can_flock():
+			continue
+		for j in miners.size():
+			if i == j:
+				continue
+			var offset := miner.global_position - miners[j].global_position
+			offset.y = 0.0
+			var dist := offset.length()
+			if dist < 0.001:
+				var angle := float(i + 1) * 2.2 + float(j) * 0.7
+				offset = Vector3(cos(angle), 0.0, sin(angle))
+				dist = 0.001
+			if dist < GAP:
+				pushes[i] += offset / dist * (GAP - dist)
+		if miner.is_idle() and not miner.holding_position and not miner.player_locked:
+			var home := stand - miner.global_position
+			home.y = 0.0
+			var home_dist := home.length()
+			# Pull only from the edge of the stand, so cohesion does not collapse the flock.
+			if home_dist > 2.15 and home_dist < 5.0:
+				pushes[i] += home / home_dist * HOME
+	for i in miners.size():
+		var push: Vector3 = pushes[i]
+		if push.length() < 0.001:
+			continue
+		miners[i].nudge_apart(push.limit_length(PUSH * delta))
 
 
 func _stack_names() -> void:
@@ -328,7 +388,7 @@ func _restart() -> void:
 
 func _run_launch_hooks() -> void:
 	var args := OS.get_cmdline_user_args()
-	if not args.is_empty() and not args.has("--smoke"):
+	if not args.is_empty() and not args.has("--smoke") and not args.has("--standshot") and not args.has("--standdemo"):
 		crew_gathers = false
 	if args.has("--smoke"):
 		await _run_smoke()
@@ -388,6 +448,22 @@ func _run_launch_hooks() -> void:
 		await _shot_work(_shot_path(args, "--workshot", "/tmp/rocks_work.png"))
 	elif args.has("--helmshot"):
 		await _shot_helmet(_shot_path(args, "--helmshot", "/tmp/rocks_helmet.png"))
+	elif args.has("--standshot"):
+		camera_rig.distance = 9.4
+		camera_rig.pitch = deg_to_rad(-40.0)
+		camera_rig.yaw = deg_to_rad(38.0)
+		camera_rig.position = cave.tile_to_world(stand_tile())
+		await get_tree().create_timer(2.4).timeout
+		await _capture_screenshot(_shot_path(args, "--standshot", "/tmp/rocks_stand.png"), 0.2)
+	elif args.has("--standdemo"):
+		camera_rig.distance = 9.4
+		camera_rig.pitch = deg_to_rad(-40.0)
+		camera_rig.yaw = deg_to_rad(38.0)
+		camera_rig.position = cave.tile_to_world(stand_tile())
+		await get_tree().create_timer(1.2).timeout
+		miners[0].global_position = cave.tile_to_world(stand_tile()) + Vector3(4.6, 0.0, 0.4)
+		await get_tree().create_timer(5.5).timeout
+		get_tree().quit()
 	elif args.has("--screenshot"):
 		var path := "/tmp/rocks_slice.png"
 		var idx := args.find("--screenshot")
@@ -771,19 +847,24 @@ func _run_smoke() -> void:
 	if miners.size() < 2:
 		_smoke_fail("expected miners")
 		return
+	var pile := cave.tile_to_world(stand_tile())
+	for miner in miners:
+		miner.global_position = pile
+	if not await _smoke_until(func(): return _crew_is_spaced(), 2.5):
+		_smoke_fail("idle robots overlapped instead of keeping their distance")
+		return
 	var stand := cave.tile_to_world(stand_tile())
 	for miner in miners:
-		if miner.global_position.distance_to(stand) > 0.08:
-			_smoke_fail("standing robots must overlap on the same spot")
+		if miner.global_position.distance_to(stand) > 3.2:
+			_smoke_fail("an idle robot left the stand area")
 			return
-	miners[0].global_position = stand + Vector3(3.2, 0, 0)
-	if not await _smoke_until(func(): return miners[0].global_position.distance_to(stand) < 0.12, 4.0):
+	miners[0].global_position = stand + Vector3(4.4, 0, 0)
+	if not await _smoke_until(func(): return miners[0].global_position.distance_to(stand) < 2.6, 4.0):
 		_smoke_fail("an idle robot did not walk back to the stand")
 		return
-	for miner in miners:
-		if miner.global_position.distance_to(stand) > 0.12:
-			_smoke_fail("idle robots did not stay overlapped on the stand")
-			return
+	if not await _smoke_until(func(): return _crew_is_spaced(), 2.5):
+		_smoke_fail("idle robots did not keep their distance after gathering")
+		return
 	var suit := Color(0, 0, 0, 0)
 	for miner in miners:
 		var label := miner.get_node_or_null("Name") as Label3D
@@ -1130,6 +1211,15 @@ func _find_nearby_diggable(origin: Vector2i) -> Vector2i:
 				if cave.is_diggable(t) and cave.is_reachable_stand(origin, t):
 					return t
 	return Vector2i(-1, -1)
+
+
+func _crew_is_spaced() -> bool:
+	for i in miners.size():
+		for j in i:
+			var gap := miners[i].global_position.distance_to(miners[j].global_position)
+			if gap < 1.6:
+				return false
+	return true
 
 
 func _smoke_until(done: Callable, seconds: float) -> bool:
