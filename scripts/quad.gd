@@ -10,7 +10,7 @@ var driver: Miner = null
 
 func setup(p_cave: CaveWorld, p_store: ToolStore, p_board: TaskBoard, world_pos: Vector3, variant: int = 0) -> void:
 	super.setup(p_cave, p_store, p_board, world_pos, variant)
-	scale = Vector3.ONE * 1.22
+	scale = Vector3.ONE * 1.06
 	_speed = 6.0
 	if _name_label:
 		_name_label.position.y = _name_height()
@@ -23,7 +23,7 @@ func display_name() -> String:
 
 
 func _name_height() -> float:
-	return 1.28
+	return 1.80
 
 
 func _build_visual() -> void:
@@ -107,8 +107,7 @@ func seat_driver() -> void:
 	if driver == null or not is_instance_valid(driver):
 		driver = null
 		return
-	var seat := global_transform * Vector3(0.0, 0.50, -0.02)
-	driver.global_position = seat
+	driver.global_position = global_position
 	driver.rotation = rotation
 
 

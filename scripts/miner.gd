@@ -141,8 +141,8 @@ func begin_ride(quad: Quad) -> void:
 	_path.clear()
 	if _name_label:
 		_name_label.visible = false
-	# The rider is drawn smaller so the miner reads as sitting in the seat.
-	scale = Vector3.ONE * 0.58
+	# The seated pose is built on the quad's own seat points, so scales must match.
+	scale = quad.scale
 	set_selected(false)
 
 
@@ -183,6 +183,11 @@ func order_gather(tile: Vector2i, arrive_radius: float = 2.4) -> void:
 
 func can_flock() -> bool:
 	return state == State.IDLE and riding == null
+
+
+## Room the body needs beside a building when parked.
+func body_radius() -> float:
+	return 0.35
 
 
 ## Slide away from nearby robots. Stay on open floor, sliding along a wall if needed.
@@ -362,7 +367,7 @@ func _fail_order() -> void:
 func _process(delta: float) -> void:
 	if riding != null:
 		if _rig:
-			_rig.tick(delta, "idle", 1.0)
+			_rig.tick(delta, "ride", 1.0)
 		if is_instance_valid(riding):
 			riding.seat_driver()
 		return

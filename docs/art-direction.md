@@ -48,34 +48,46 @@ Miners stay small against the cave. They are humanoid robots built to a human cr
 - Boots and hands are placed with two-bone IK. Boots stay planted at walking speed, and both hands hold the drill or the carried crystal. If `Miner._speed` changes, retune `STRIDE` and `STANCE` in `scripts/miner_rig.gd`.
 - Carried crystals are helmet-sized clusters with bright facets and a small glow light. The drill hangs on the pack while hauling.
 - One warm `SpotLight3D` headlamp per miner aims below the horizon to light the floor and walls ahead, with a faint dithered cone. Shadows stay off for mobile and web.
-- About 1,700 triangles per miner. Animation is sampled at 12 fps: idle, walk, dig, and carry.
+- About 1,700 triangles per miner. Animation is sampled at 12 fps: idle, walk, dig, carry, and ride.
 
-## Hauler
+## Vehicles
 
-The hauler is a small wheeled box, not a second humanoid. It stays readable beside the miners and the cave:
+The hauler, drone, and quad are one product line, built from the shared kit in `scripts/vehicle_rig.gd`:
 
-- Two stacked cases: a cream lower shell with round headlights and vent slots, and a gray upper shell with an orange charge panel, a dark hatch, and a short control stick.
-- Four gunmetal wheels with cream hubs, on a dark chassis with short springs. The body rides a little above the floor.
-- Headlights light the floor ahead, weaker than a miner headlamp. A collected lump rides on the hatch.
-- It uses the same worn material and miner key light as the crew, and the same orange selection ring.
+- Chamfered cream cases over a gunmetal frame, with dark recessed panels. Chamfers are a shade paler, so edges read at a distance.
+- Cassette-era hardware: tape reels that turn, amber CRT screens with a stepped trace, key caps, vents, and stencilled unit codes.
+- Orange, amber, and dark orange racing stripes, hazard plates, and orange bumpers. Orange beacons blink. Everything stays in the palette, and green belongs to crystals.
+- The paint is cleaner than miner plating, with smudges and scratches, so machines stand out from the crew and the rock.
+- Detail sits on top surfaces, because the camera looks down. Reels, screens, and wheels move faster while a machine is working.
+- Lamps are the only real lights. Screens and beacons are emissive, to stay cheap on mobile and web. A vehicle is about 1,800 to 4,300 triangles.
+- They share the miner key light and the orange selection ring.
+
+### Hauler
+
+A six-wheeled tape-deck truck, stencilled HL-6:
+
+- A raked cab with a dark visor and a scanning orange eye, a CRT on each side, and two large reels on the roof.
+- Twin stacks, a whip aerial, and a beacon behind the cab.
+- An open, ribbed hopper with a hazard tailgate holds the collected lump.
 - The hauler only collects ore and crystals. It does not dig or build.
 
-## Drone
+### Drone
 
-The drone is a small quadcopter, smaller than the hauler. It stays readable as a flying collector:
+A flying camcorder, stencilled D-2, smaller than the hauler:
 
-- A cream body with a gray lid, an orange charge panel, and a short nose lamp. Four gunmetal arms carry spinning rotors.
-- It hovers above the floor. A claw under the belly holds a collected lump. The orange selection ring stays on the floor below it.
-- It uses the same worn material and miner key light as the crew.
+- A tape body with a stepped zoom lens and a lit iris, a viewfinder, two reels in the lid window, and raked tail fins.
+- Four ducted fans with cream shrouds. The drone tips forward as it flies.
+- It hovers above the floor. A three-finger claw under the belly holds a collected lump. The selection ring stays on the floor below it.
 - The drone only collects ore and crystals. It flies over open floor and cannot pass through walls. It does not dig or build.
 
-## Quad
+### Quad
 
-The quad is a four-wheel car, a little longer than the hauler, with room for a miner to sit and drive:
+A wedge-nosed buggy, stencilled Q4, a little longer than the hauler:
 
-- A cream body over a gunmetal chassis, four larger wheels, a short handlebar, and a dark seat.
-- A small hauler bed at the back holds one collected lump. Headlights and an orange charge panel match the other machines.
-- A mounted miner sits on the seat. The orange selection ring stays on the floor around the car.
+- A raked hood with offset stripes, a bull bar, cream fenders on orange springs, and four knobbly tyres.
+- An orange tank, a ribbed seat, and handlebars with a small dash CRT that faces the driver.
+- A roll bar and a hauler bed at the back, with a hazard tailgate and a pennant. The bed holds one collected lump.
+- A mounted miner sits astride the seat, boots on the running boards and both hands on the grips.
 - The quad stays parked until a miner mounts it. It does not dig or build.
 
 ## Cave

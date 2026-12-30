@@ -138,6 +138,8 @@ func set_pose(pose: String, time: float) -> void:
 			_pose_stride(frame, true)
 		"dig":
 			_pose_dig(frame)
+		"ride":
+			_pose_ride(frame)
 		_:
 			_pose_idle(frame)
 
@@ -200,6 +202,23 @@ func _pose_dig(frame: int) -> void:
 		Vector3(0.12, 0.13 + chatter, -0.10 - shove * 0.06))
 	_reach_arm(1, _tool.transform * GRIP_REAR)
 	_reach_arm(0, _tool.transform * GRIP_FORE)
+
+
+## Seated on a quad. The rig shares the quad's origin and scale, so the seat,
+## running boards, and grips are the quad's own points.
+func _pose_ride(frame: int) -> void:
+	var shake := 0.004 if posmod(frame, 4) < 2 else 0.0
+	_hips.position = QuadRig.SEAT + Vector3(0, shake, 0)
+	_hips.rotation = Vector3.ZERO
+	_torso.rotation = Vector3(-0.22, 0, 0)
+	var look: float = [0.0, 0.0, 0.22, 0.0, 0.0, -0.22][posmod(frame / 14, 6)]
+	_head.rotation = Vector3(0.12, look, 0)
+	var to_torso := (_hips.transform * _torso.transform).affine_inverse()
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		_place_foot(i, Vector3((QuadRig.PEG.x - HIP_X) * side, QuadRig.PEG.y + ANKLE_Y, QuadRig.PEG.z), 0.0)
+		_reach_arm(i, to_torso * Vector3(QuadRig.GRIP.x * side, QuadRig.GRIP.y + 0.02, QuadRig.GRIP.z))
+	_stow_tool()
 
 
 func _pose_idle(frame: int) -> void:

@@ -70,7 +70,7 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Light pods | Must stand within 3 tiles of the Tool Store, a finished light pod, or a finished production bay |
 | Paths | Steel deck plates with an orange line across. Miners walk about 30% faster on a finished path |
 | Production bay | A dark open works. It costs 8 ore, stays off the Tool Store deck, and makes miners, haulers, drones, and quads one at a time |
-| Hauler | The wheeled box collects ore and crystals and carries them to the Tool Store. It does not dig or build |
+| Hauler | The six-wheeled truck collects ore and crystals and carries them to the Tool Store. It does not dig or build |
 | Drone | The small quadcopter flies above open floor, collects ore and crystals, and carries them to the Tool Store. Walls still block it. It does not dig or build |
 | Quad | A four-wheel car with a small rear hauler bed. Select a miner and right-click the quad to mount. The driven quad moves faster, collects ore and crystals into the bed, and carries them to the Tool Store. Right-click the driven quad to dismount. An empty quad stays parked. It does not dig or build |
 | Names | Each robot shows its name above it. Humanoid miners all wear the same light amber gear |
@@ -123,9 +123,12 @@ shaders/crt_grade.gdshader  Bayer dither, light banding, and scanline grade
 shaders/headlamp_beam.gdshader  Cheap additive headlamp cone with dithered falloff
   miner.gd             Units, path following, dig/carry
   hauler.gd            Wheeled collector that only hauls ore and crystals
-  hauler_rig.gd        Boxy hauler body, wheels, headlights, and charge panel
+  hauler_rig.gd        Six-wheeled tape-deck truck with an open hopper
   drone.gd             Flying collector that hovers and hauls ore and crystals
-  drone_rig.gd         Small quadcopter body, rotors, claw, and floor ring
+  drone_rig.gd         Flying camcorder with ducted fans, a claw, and a floor ring
+  quad.gd              Buggy that a miner mounts and drives
+  quad_rig.gd          Wedge-nosed buggy, driver seat points, and rear bed
+  vehicle_rig.gd       Shared vehicle kit: wheels, reels, CRTs, lamps, hazard plates
   cave_terrain.gd      Chunked rock walls and floors
   cave_clutter.gd      Mining props, cables, work lights, loose stone
   build_yard.gd        Player-built light pods, paths, and the production bay
