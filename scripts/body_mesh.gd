@@ -90,6 +90,74 @@ func box(center: Vector3, size: Vector3, color: Color, dirt := 0.2, basis := Bas
 		_tri(corners[face[0]], corners[face[3]], corners[face[2]], tints[face[0]], tints[face[3]], tints[face[2]])
 
 
+## Convex side profile extruded along X, with chamfered rims that catch the light.
+## profile points are (z, y) in order around the shape. Faces are flat shaded.
+func extrude(profile: PackedVector2Array, width: float, bevel: float, color: Color, dirt := 0.15, xform := Transform3D.IDENTITY) -> void:
+	_group += 1
+	_st.set_smooth_group(-1)
+	var count := profile.size()
+	var centre := Vector2.ZERO
+	var low := INF
+	var high := -INF
+	for p in profile:
+		centre += p / float(count)
+		low = minf(low, p.y)
+		high = maxf(high, p.y)
+	var inner := PackedVector2Array()
+	for i in count:
+		var before := _edge_normal(profile[posmod(i - 1, count)], profile[i], centre)
+		var after := _edge_normal(profile[i], profile[(i + 1) % count], centre)
+		inner.append(profile[i] - (before + after) / (1.0 + before.dot(after)) * bevel)
+	var half := width * 0.5
+	var layers := [[inner, -half], [profile, -half + bevel], [profile, half - bevel], [inner, half]]
+	var loops: Array[PackedVector3Array] = []
+	var tints: Array[PackedColorArray] = []
+	for l in layers.size():
+		var points := PackedVector3Array()
+		var colors := PackedColorArray()
+		# Chamfers wear to a paler edge than the flat panels.
+		var tint := color.lightened(0.10) if l == 0 or l == 3 else color
+		for i in count:
+			var p: Vector2 = layers[l][0][i]
+			points.append(xform * Vector3(layers[l][1], p.y, p.x))
+			var foot := 1.0 - (profile[i].y - low) / maxf(high - low, 0.001)
+			colors.append(_soil(tint, dirt + foot * 0.18, l * 37 + i))
+		loops.append(points)
+		tints.append(colors)
+	var middle := xform * Vector3(0, centre.y, centre.x)
+	for l in 3:
+		for i in count:
+			var j := (i + 1) % count
+			_face(loops[l][i], loops[l][j], loops[l + 1][j], tints[l][i], tints[l][j], tints[l + 1][j], middle)
+			_face(loops[l][i], loops[l + 1][j], loops[l + 1][i], tints[l][i], tints[l + 1][j], tints[l + 1][i], middle)
+	for l in [0, 3]:
+		for i in range(1, count - 1):
+			_face(loops[l][0], loops[l][i], loops[l][i + 1], tints[l][0], tints[l][i], tints[l][i + 1], middle)
+
+
+## Box with every edge chamfered, like moulded plastic or a pressed equipment case.
+func case(center: Vector3, size: Vector3, bevel: float, color: Color, dirt := 0.15, basis := Basis.IDENTITY) -> void:
+	var z := size.z * 0.5
+	var y := size.y * 0.5
+	extrude(PackedVector2Array([
+		Vector2(-z + bevel, -y), Vector2(-z, -y + bevel), Vector2(-z, y - bevel), Vector2(-z + bevel, y),
+		Vector2(z - bevel, y), Vector2(z, y - bevel), Vector2(z, -y + bevel), Vector2(z - bevel, -y),
+	]), size.x, bevel, color, dirt, Transform3D(basis, center))
+
+
+static func _edge_normal(a: Vector2, b: Vector2, centre: Vector2) -> Vector2:
+	var normal := (b - a).orthogonal().normalized()
+	return normal if normal.dot((a + b) * 0.5 - centre) > 0.0 else -normal
+
+
+## Triangle wound to face away from a point inside a convex shape.
+func _face(a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, cc: Color, inside: Vector3) -> void:
+	if (b - a).cross(c - a).dot((a + b + c) / 3.0 - inside) > 0.0:
+		_tri(a, c, b, ca, cc, cb)
+	else:
+		_tri(a, b, c, ca, cb, cc)
+
+
 ## Webbing or cable as a flat ribbon. It faces along cross(+X, direction), so
 ## order points bottom to top on the back and top to bottom on the front.
 func strap(points: Array, width: float, color: Color, dirt := 0.25) -> void:

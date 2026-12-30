@@ -254,7 +254,7 @@ func _stand_spawn(stand: Vector2i, index: int) -> Vector3:
 		Vector3(-1.7, 0.0, 0.2),
 		Vector3(1.7, 0.0, 0.2),
 		Vector3(-0.4, 0.0, 1.8),
-		Vector3(0.9, 0.0, -1.5),
+		Vector3(2.6, 0.0, -1.3),
 		Vector3(-1.8, 0.0, 1.5),
 		Vector3(1.8, 0.0, 1.5),
 	]
@@ -281,6 +281,10 @@ func _flock_robots(delta: float) -> void:
 	const GAP := 1.95
 	const PUSH := 3.8
 	const HOME := 0.7
+	# Speed follows the size of the push and tiny leftovers are ignored, so
+	# opposing pushes balance out and a parked robot stands still.
+	const GAIN := 4.0
+	const REST := 0.08
 	var stand := cave.tile_to_world(stand_tile())
 	var pushes: Array[Vector3] = []
 	pushes.resize(miners.size())
@@ -301,18 +305,19 @@ func _flock_robots(delta: float) -> void:
 				dist = 0.001
 			if dist < GAP:
 				pushes[i] += offset / dist * (GAP - dist)
+		pushes[i] += store.push_clear(miner.global_position, miner.body_radius()) * 3.0
 		if miner.is_idle() and not miner.holding_position and not miner.player_locked:
 			var home := stand - miner.global_position
 			home.y = 0.0
 			var home_dist := home.length()
 			# Pull only from the edge of the stand, so cohesion does not collapse the flock.
 			if home_dist > 2.15 and home_dist < 5.0:
-				pushes[i] += home / home_dist * HOME
+				pushes[i] += home / home_dist * minf(home_dist - 2.15, 1.0) * HOME
 	for i in miners.size():
 		var push: Vector3 = pushes[i]
-		if push.length() < 0.001:
+		if push.length() < REST:
 			continue
-		miners[i].nudge_apart(push.limit_length(PUSH * delta))
+		miners[i].nudge_apart((push * GAIN).limit_length(PUSH) * delta)
 
 
 func _stack_names() -> void:
@@ -728,9 +733,9 @@ func _drone() -> Drone:
 
 func _shot_drone(path: String) -> void:
 	var drone := _drone()
-	var hold := stand_tile() + Vector2i(2, 1)
+	var hold := cave.world_to_tile(cave.base_center() + Vector3(2.2, 0, -1.4))
 	if cave.is_blocked(hold):
-		hold = cave.nearest_open(stand_tile())
+		hold = cave.nearest_open(hold)
 	for miner in miners:
 		miner.player_locked = true
 		if miner != drone:
@@ -743,10 +748,10 @@ func _shot_drone(path: String) -> void:
 		drone.state = Miner.State.MOVE
 		drone.set_selected(true)
 		drone.look_at(drone.global_position + Vector3(0.2, 0, -1), Vector3.UP)
-		camera_rig.position = Vector3(drone.global_position.x, 0.0, drone.global_position.z)
-	camera_rig.distance = 4.2
-	camera_rig.pitch = deg_to_rad(-38.0)
-	camera_rig.yaw = deg_to_rad(38.0)
+		camera_rig.position = Vector3(drone.global_position.x, 0.7, drone.global_position.z)
+	camera_rig.distance = 3.4
+	camera_rig.pitch = deg_to_rad(-26.0)
+	camera_rig.yaw = deg_to_rad(148.0)
 	hud.visible = false
 	await get_tree().create_timer(0.25).timeout
 	await _capture_screenshot(path, 0.15)
@@ -754,9 +759,9 @@ func _shot_drone(path: String) -> void:
 
 func _shot_quad(path: String) -> void:
 	var quad := _quad()
-	var hold := stand_tile() + Vector2i(-2, 1)
+	var hold := cave.world_to_tile(cave.base_center() + Vector3(2.2, 0, -1.4))
 	if cave.is_blocked(hold):
-		hold = cave.nearest_open(stand_tile())
+		hold = cave.nearest_open(hold)
 	for miner in miners:
 		miner.player_locked = true
 		if miner != quad and miner != miners[0]:
@@ -773,10 +778,10 @@ func _shot_quad(path: String) -> void:
 		else:
 			quad.try_mount(miners[0])
 			quad.seat_driver()
-		camera_rig.position = Vector3(quad.global_position.x, 0.0, quad.global_position.z)
-	camera_rig.distance = 4.6
-	camera_rig.pitch = deg_to_rad(-28.0)
-	camera_rig.yaw = deg_to_rad(42.0)
+		camera_rig.position = Vector3(quad.global_position.x, 0.45, quad.global_position.z)
+	camera_rig.distance = 3.9
+	camera_rig.pitch = deg_to_rad(-22.0)
+	camera_rig.yaw = deg_to_rad(148.0)
 	hud.visible = false
 	await get_tree().create_timer(0.25).timeout
 	await _capture_screenshot(path, 0.15)
@@ -1084,6 +1089,13 @@ func _run_smoke() -> void:
 		if _flat_gap(miner.global_position, stand) > 3.2:
 			_smoke_fail("an idle robot left the stand area")
 			return
+	if not await _smoke_until(func(): return _crew_clears_store(), 2.5):
+		_smoke_fail("an idle robot parked inside the Tool Store")
+		return
+	await get_tree().create_timer(2.0).timeout
+	if await _smoke_most_walked(1.0) > 0.2:
+		_smoke_fail("an idle robot keeps shuffling at the stand")
+		return
 	miners[0].global_position = stand + Vector3(4.4, 0, 0)
 	if not await _smoke_until(func(): return _flat_gap(miners[0].global_position, stand) < 2.6, 4.0):
 		_smoke_fail("an idle robot did not walk back to the stand")
@@ -1535,6 +1547,30 @@ func _crew_is_spaced() -> bool:
 			if _flat_gap(miners[i].global_position, miners[j].global_position) < 1.6:
 				return false
 	return true
+
+
+func _crew_clears_store() -> bool:
+	for miner in miners:
+		if miner.can_flock() and store.push_clear(miner.global_position, miner.body_radius()).length() > 0.15:
+			return false
+	return true
+
+
+## Furthest any one robot travels in this time, counting every back and forth.
+func _smoke_most_walked(seconds: float) -> float:
+	var walked: Array[float] = []
+	var last: Array[Vector3] = []
+	for miner in miners:
+		walked.append(0.0)
+		last.append(miner.global_position)
+	var left := seconds
+	while left > 0.0:
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+		for i in miners.size():
+			walked[i] += _flat_gap(miners[i].global_position, last[i])
+			last[i] = miners[i].global_position
+	return walked.max()
 
 
 func _smoke_until(done: Callable, seconds: float) -> bool:

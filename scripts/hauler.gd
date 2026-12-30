@@ -19,8 +19,12 @@ func display_name() -> String:
 	return "Hauler"
 
 
+func body_radius() -> float:
+	return 0.80
+
+
 func _name_height() -> float:
-	return 1.16
+	return 1.50
 
 
 func _build_visual() -> void:

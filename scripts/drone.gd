@@ -24,8 +24,12 @@ func display_name() -> String:
 	return "Drone"
 
 
+func body_radius() -> float:
+	return 0.55
+
+
 func _name_height() -> float:
-	return 0.78
+	return 1.05
 
 
 func _build_visual() -> void:

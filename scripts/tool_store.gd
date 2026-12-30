@@ -4,6 +4,9 @@ extends Node3D
 ## Worn concrete-and-gunmetal shelter. Same grit as the cave clutter, so the
 ## base sits in the rock instead of reading as a clean prefab box.
 
+## Half size of the shelter with its side locker, for keeping parked robots clear.
+const FOOTPRINT := Vector2(1.68, 1.35)
+
 var drop_radius: float = 2.4
 
 
@@ -116,6 +119,18 @@ func _add_light() -> void:
 	work.shadow_enabled = false
 	work.position = Vector3(0, 1.45, 1.25)
 	add_child(work)
+
+
+## Shortest flat step that takes a robot of this radius clear of the walls.
+func push_clear(world_pos: Vector3, radius: float) -> Vector3:
+	var x := world_pos.x - position.x
+	var z := world_pos.z - position.z
+	var over := FOOTPRINT + Vector2.ONE * radius - Vector2(absf(x), absf(z))
+	if over.x <= 0.0 or over.y <= 0.0:
+		return Vector3.ZERO
+	if over.x < over.y:
+		return Vector3(over.x if x >= 0.0 else -over.x, 0, 0)
+	return Vector3(0, 0, over.y if z >= 0.0 else -over.y)
 
 
 func is_in_drop_range(world_pos: Vector3) -> bool:
