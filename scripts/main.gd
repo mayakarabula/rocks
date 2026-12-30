@@ -986,14 +986,6 @@ func _run_smoke() -> void:
 					var t := Vector2i(x, y)
 					if cave.is_diggable(t) and cave.is_reachable_stand(origin, t):
 						board.enqueue_dig(t)
-		if guard % 1200 == 1:
-			var bits: PackedStringArray = []
-			for miner in miners:
-				var tile := cave.world_to_tile(miner.global_position)
-				bits.append("%s s=%s c=%s lock=%s tile=%s blocked=%s" % [miner.display_name(), miner.state, miner.carrying, miner.player_locked, tile, cave.is_blocked(tile)])
-			print("SMOKE_AUTO guard=", guard, " crystals=", Game.crystals, " jobs=", board.jobs.size(), " won=", Game.mission_won)
-			for bit in bits:
-				print("SMOKE_UNIT ", bit)
 		await get_tree().process_frame
 	Engine.time_scale = 1.0
 	if not Game.mission_won:
