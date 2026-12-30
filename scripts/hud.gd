@@ -5,6 +5,7 @@ signal box_select_toggled(on: bool)
 signal rotate_pressed(direction: int)
 signal restart_pressed
 signal build_chosen(kind: String)
+signal produce_chosen(kind: String)
 
 var _ore_label: Label
 var _crystal_label: Label
@@ -22,6 +23,11 @@ var _help: Label
 var _box_btn: Button
 var _light_btn: Button
 var _path_btn: Button
+var _works_btn: Button
+var _miner_btn: Button
+var _hauler_btn: Button
+var _produce_tools: HBoxContainer
+var _works_open: bool = false
 var _build_kind: String = ""
 var _tools: HBoxContainer
 var _build_tools: HBoxContainer
@@ -134,8 +140,21 @@ func _build() -> void:
 	root.add_child(_build_tools)
 	_light_btn = _big_button("LIGHT", func(): _choose_build("light"))
 	_path_btn = _big_button("PATH", func(): _choose_build("path"))
+	_works_btn = _big_button("WORKS", func(): _choose_build("works"))
 	_build_tools.add_child(_light_btn)
 	_build_tools.add_child(_path_btn)
+	_build_tools.add_child(_works_btn)
+
+	_produce_tools = HBoxContainer.new()
+	_produce_tools.name = "ProduceTools"
+	_produce_tools.mouse_filter = Control.MOUSE_FILTER_STOP
+	_produce_tools.add_theme_constant_override("separation", 10)
+	_produce_tools.visible = false
+	root.add_child(_produce_tools)
+	_miner_btn = _big_button("MINER", func(): produce_chosen.emit("miner"))
+	_hauler_btn = _big_button("HAULER", func(): produce_chosen.emit("hauler"))
+	_produce_tools.add_child(_miner_btn)
+	_produce_tools.add_child(_hauler_btn)
 
 	_help = Label.new()
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -330,6 +349,19 @@ func _refresh_build_buttons() -> void:
 		_light_btn.text = "LIGHT ON" if _build_kind == "light" else "LIGHT %d" % BuildYard.LIGHT_COST
 	if _path_btn:
 		_path_btn.text = "PATH ON" if _build_kind == "path" else "PATH %d" % BuildYard.PATH_COST
+	if _works_btn:
+		_works_btn.text = "WORKS ON" if _build_kind == "works" else "WORKS %d" % BuildYard.WORKS_COST
+	if _miner_btn:
+		_miner_btn.text = "MINER %d" % BuildYard.MINER_COST
+	if _hauler_btn:
+		_hauler_btn.text = "HAULER %d" % BuildYard.HAULER_COST
+
+
+func set_works_open(on: bool) -> void:
+	_works_open = on
+	if _produce_tools:
+		_produce_tools.visible = on
+	_relayout()
 
 
 func _toggle_jobs() -> void:
@@ -384,10 +416,10 @@ func _relayout() -> void:
 		_help.visible = true
 		_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 		_help.offset_left = 14
-		_help.offset_top = -248
+		_help.offset_top = -312 if _works_open else -248
 		_help.offset_right = 700
-		_help.offset_bottom = -156
-		_help.text = "WASD pan · Q/E rotate · wheel zoom · drag select · right-click dig/move\nLIGHT and PATH spend ore and mark a site. A miner builds it. Right-click cancels."
+		_help.offset_bottom = -220 if _works_open else -156
+		_help.text = "WASD pan · Q/E rotate · wheel zoom · drag select · right-click dig/move\nLIGHT, PATH, and WORKS spend ore. A miner builds the site. Click a finished bay to make robots."
 
 	_tools.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_tools.offset_left = 8
@@ -399,7 +431,13 @@ func _relayout() -> void:
 	_build_tools.offset_right = -8
 	_build_tools.offset_top = -148
 	_build_tools.offset_bottom = -84
-	for child in _tools.get_children() + _build_tools.get_children():
+	_produce_tools.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_produce_tools.offset_left = 8
+	_produce_tools.offset_right = -8
+	_produce_tools.offset_top = -284 if _compact else -216
+	_produce_tools.offset_bottom = -220 if _compact else -152
+	_produce_tools.visible = _works_open
+	for child in _tools.get_children() + _build_tools.get_children() + _produce_tools.get_children():
 		if child is Button:
 			(child as Button).custom_minimum_size = Vector2(108 if _compact else 120, 56)
 

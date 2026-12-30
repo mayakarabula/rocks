@@ -14,6 +14,8 @@ func setup(p_cave: CaveWorld, p_store: ToolStore, p_board: TaskBoard, world_pos:
 
 
 func display_name() -> String:
+	if unit_name != "":
+		return unit_name
 	return "Hauler"
 
 
