@@ -2,7 +2,7 @@
 
 Working title for a modern spiritual successor to the 1999 cave-digging RTS Rock Raiders. Concept name: **Planet U, Deeper**.
 
-This repository is the first playable vertical slice: one hand-made 24×24 cave, three miners, one wheeled hauler, one flying drone, a Tool Store, dig / collect jobs, and a crystal quota. The look is PS2-era cassette futurism: worn concrete, gunmetal, bone-white suits, and hazard orange, locked to the palette in `docs/art-direction.md`. Wall faces read as concrete, floors as darker gunmetal, and the roof as near-black. HUD panels use chunky bevels, hazard-stripe headers, and bundled JetBrains Mono. On a narrow phone screen the top bar wraps to compact counters, and job priority stays behind a **JOBS** toggle so the cave remains visible. Cave walls use the same grid structure as classic cave-digging RTS maps: full-height rock from floor to a shared roof, with corner slopes carved by neighbouring tiles.
+This repository is the first playable vertical slice: one hand-made 24×24 cave, three miners, one wheeled hauler, one flying drone, one quad car, a Tool Store, dig / collect jobs, and a crystal quota. The look is PS2-era cassette futurism: worn concrete, gunmetal, bone-white suits, and hazard orange, locked to the palette in `docs/art-direction.md`. Wall faces read as concrete, floors as darker gunmetal, and the roof as near-black. HUD panels use chunky bevels, hazard-stripe headers, and bundled JetBrains Mono. On a narrow phone screen the top bar wraps to compact counters, and job priority stays behind a **JOBS** toggle so the cave remains visible. Cave walls use the same grid structure as classic cave-digging RTS maps: full-height rock from floor to a shared roof, with corner slopes carved by neighbouring tiles.
 
 The slice runs in the Godot editor and as a **single-threaded Web export** (Compatibility / WebGL 2), including phones.
 
@@ -56,7 +56,7 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Pan | WASD, arrow keys, middle-mouse drag, or screen-edge scroll |
 | Rotate | Q / E |
 | Zoom | Mouse wheel |
-| Select miner, hauler, or drone | Left-click |
+| Select miner, hauler, drone, or quad | Left-click |
 | Box select | Left-drag |
 | Add/remove from selection | Shift + click |
 | Move | Right-click floor |
@@ -65,13 +65,14 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Queue a dig | Right-click a wall with nobody selected |
 | Build | **LIGHT**, **PATH**, or **WORKS**, then click open floor. Right-click cancels |
 | Cost | A light pod costs 3 ore. A path costs 1 ore. A production bay costs 8 ore. Ore is spent when the site is marked |
-| Production | Click a finished bay, then **MINER** (4 ore), **HAULER** (6 ore), or **DRONE** (5 ore). The new unit leaves the bay |
+| Production | Click a finished bay, then **MINER** (4 ore), **HAULER** (6 ore), **DRONE** (5 ore), or **QUAD** (7 ore). The new unit leaves the bay |
 | Construction | A miner walks to the site and builds it. Unfinished paths do not speed movement |
 | Light pods | Must stand within 3 tiles of the Tool Store, a finished light pod, or a finished production bay |
 | Paths | Steel deck plates with an orange line across. Miners walk about 30% faster on a finished path |
-| Production bay | A dark open works. It costs 8 ore, stays off the Tool Store deck, and makes miners, haulers, and drones one at a time |
+| Production bay | A dark open works. It costs 8 ore, stays off the Tool Store deck, and makes miners, haulers, drones, and quads one at a time |
 | Hauler | The wheeled box collects ore and crystals and carries them to the Tool Store. It does not dig or build |
 | Drone | The small quadcopter flies above open floor, collects ore and crystals, and carries them to the Tool Store. Walls still block it. It does not dig or build |
+| Quad | A four-wheel car with a small rear hauler bed. Select a miner and right-click the quad to mount. The driven quad moves faster, collects ore and crystals into the bed, and carries them to the Tool Store. Right-click the driven quad to dismount. An empty quad stays parked. It does not dig or build |
 | Names | Each robot shows its name above it. Humanoid miners all wear the same light amber gear |
 | Standing | Idle robots gather in front of the Tool Store and keep a flock distance from each other. A move order leaves that robot where it was sent |
 
@@ -82,11 +83,12 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Pan | One-finger drag |
 | Zoom | Pinch |
 | Rotate | Two-finger twist, or **Rotate L / R** |
-| Select | Tap a miner, the hauler, or the drone |
+| Select | Tap a miner, the hauler, the drone, or the quad |
 | Order | Select, then tap a wall or the floor |
 | Box select | **Box select**, or long-press then drag |
 | Build | **LIGHT**, **PATH**, or **WORKS**, then tap open floor. A miner constructs the site |
-| Production | Tap a finished bay, then **MINER**, **HAULER**, or **DRONE** |
+| Mount | Select a miner, then tap the quad. Tap the driven quad to dismount |
+| Production | Tap a finished bay, then **MINER**, **HAULER**, **DRONE**, or **QUAD** |
 
 A direct order always overrides automation. Idle miners then pick the highest-priority reachable job from the panel (dig, build, collect ore, collect crystals). Reorder that list with the UP / DN buttons. On a phone, open that panel with **JOBS**.
 
