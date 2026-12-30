@@ -9,6 +9,16 @@ func setup(p_cave: CaveWorld, p_store: ToolStore, p_board: TaskBoard, world_pos:
 	super.setup(p_cave, p_store, p_board, world_pos, variant)
 	scale = Vector3.ONE * 1.18
 	_speed = 3.6
+	if _name_label:
+		_name_label.position.y = _name_height()
+
+
+func display_name() -> String:
+	return "Hauler"
+
+
+func _name_height() -> float:
+	return 1.16
 
 
 func _build_visual() -> void:

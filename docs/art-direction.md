@@ -39,7 +39,8 @@ Miners stay small against the cave. They are humanoid robots built to a human cr
 - Worn painted plates (chest, shoulders, forearms, thighs, shins) over a dark frame. Hinge pins, pistons, and a ribbed waist show in the gaps, so joints read at gameplay zoom.
 - Head: cast skull with a dark optics bay, two mismatched orange lenses, and a jaw grille, under a scuffed hard hat with a painted ridge, headlamp, and rear blinker.
 - Human kit on top: harness, leather tool belt and pouches, and a tall pack with a power cell and coolant bottle.
-- Miners must stand out from the cave at default zoom. Plates, helmet, and pack wear bright ORANGE, WHITE, or lightened AMBER, because helmet and pack are most of what the camera sees. Frame, feet, and hands stay gunmetal or gray.
+- Miners must stand out from the cave at default zoom. Every humanoid wears the same lightened AMBER plates, helmet, and pack, because helmet and pack are most of what the camera sees. Frame, feet, and hands stay gunmetal or gray.
+- Each robot carries its name above it in the HUD face, bone white, and orange while that robot is selected.
 - A key light on its own render layer (`MinerRig.KEY_LIGHT_LAYER`) lights miners only. Miner grime is less than half of what clutter gets.
 - Grit comes from two cheap layers: grime baked into vertex colours, heavier towards the shins, and one shared texture of soot, rust blooms, and scratches. Matte, no specular, no outlines.
 - Boots and hands are placed with two-bone IK. Boots stay planted at walking speed, and both hands hold the drill or the carried crystal. If `Miner._speed` changes, retune `STRIDE` and `STANCE` in `scripts/miner_rig.gd`.

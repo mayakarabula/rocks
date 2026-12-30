@@ -69,6 +69,7 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Light pods | Must stand within 3 tiles of the Tool Store or a finished light pod |
 | Paths | Steel deck plates with an orange line across. Miners walk about 30% faster on a finished path |
 | Hauler | The wheeled box collects ore and crystals and carries them to the Tool Store. It does not dig or build |
+| Names | Each robot shows its name above it. Humanoid miners all wear the same light amber gear |
 
 ### Touch / phone
 

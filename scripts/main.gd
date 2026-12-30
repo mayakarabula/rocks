@@ -611,6 +611,19 @@ func _run_smoke() -> void:
 	if miners.size() < 2:
 		_smoke_fail("expected miners")
 		return
+	var suit := Color(0, 0, 0, 0)
+	for miner in miners:
+		var label := miner.get_node_or_null("Name") as Label3D
+		if label == null or label.text != miner.display_name():
+			_smoke_fail("a robot is missing its name")
+			return
+		if miner is Hauler:
+			continue
+		if suit.a == 0.0:
+			suit = miner._suit_color()
+		elif miner._suit_color() != suit:
+			_smoke_fail("humanoid miners do not share one suit colour")
+			return
 	if cave.level.width != 24 or cave.level.height != 24:
 		_smoke_fail("expected 24x24 cave")
 		return

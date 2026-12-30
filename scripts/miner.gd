@@ -19,6 +19,7 @@ var _dig_left: float = 0.0
 var _build_tile: Vector2i = Vector2i(-1, -1)
 var _target_pickup: Pickup = null
 var _rig: Node
+var _name_label: Label3D
 var _variant: int = 0
 
 
@@ -31,6 +32,7 @@ func setup(p_cave: CaveWorld, p_store: ToolStore, p_board: TaskBoard, world_pos:
 	# Keep miners small relative to the cave.
 	scale = Vector3.ONE * 1.12
 	_build_visual()
+	_build_name()
 
 
 func _build_visual() -> void:
@@ -42,13 +44,32 @@ func _build_visual() -> void:
 
 
 func _suit_color() -> Color:
-	match _variant % 3:
-		0:
-			return Palette.ORANGE
-		1:
-			return Palette.WHITE
-		_:
-			return Palette.AMBER.lightened(0.22)
+	return Palette.AMBER.lightened(0.22)
+
+
+func display_name() -> String:
+	return "Miner %d" % (_variant + 1)
+
+
+func _name_height() -> float:
+	return 1.42
+
+
+func _build_name() -> void:
+	_name_label = Label3D.new()
+	_name_label.name = "Name"
+	_name_label.text = display_name()
+	_name_label.font = load("res://assets/fonts/JetBrainsMono-Bold.ttf")
+	_name_label.font_size = 48
+	_name_label.pixel_size = 0.006
+	_name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_name_label.position = Vector3(0, _name_height(), 0)
+	_name_label.modulate = Palette.BONE
+	_name_label.outline_modulate = Palette.BLACK
+	_name_label.outline_size = 10
+	_name_label.no_depth_test = true
+	_name_label.layers = 1 | MinerRig.KEY_LIGHT_LAYER
+	add_child(_name_label)
 
 
 func set_selected(value: bool) -> void:
@@ -59,6 +80,8 @@ func set_selected(value: bool) -> void:
 func _apply_selection_look() -> void:
 	if _rig:
 		_rig.set_selected(selected)
+	if _name_label:
+		_name_label.modulate = Palette.ORANGE if selected else Palette.BONE
 
 
 func current_tile() -> Vector2i:
