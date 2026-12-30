@@ -30,6 +30,7 @@ func _ready() -> void:
 	_build_input()
 	hud.box_select_toggled.connect(func(on: bool): input_controller.set_box_select_mode(on))
 	hud.build_chosen.connect(func(kind: String): input_controller.set_build_kind(kind))
+	hud.produce_chosen.connect(func(kind: String): input_controller.request_produce(kind))
 	hud.rotate_pressed.connect(func(dir: int): camera_rig.rotate_step(dir))
 	hud.restart_pressed.connect(_restart)
 	_add_crt_grade()
@@ -153,6 +154,7 @@ func _build_world() -> void:
 	yard.name = "BuildYard"
 	add_child(yard)
 	yard.setup(cave, _level.base_tiles)
+	yard.unit_ready.connect(_on_unit_ready)
 	cave.yard = yard
 
 	var spawn_offsets := [Vector3(-1.4, 0, 1.6), Vector3(1.4, 0, 1.6), Vector3(0, 0, 2.6)]
@@ -247,6 +249,49 @@ func _on_world_blocked(_tile: Vector2i) -> void:
 		miner.notify_world_changed()
 
 
+func _on_unit_ready(tile: Vector2i, kind: String) -> void:
+	var exit := cave.yard.exit_tile(tile)
+	var pos := cave.tile_to_world(exit)
+	if kind == BuildYard.HAULER:
+		_spawn_hauler(pos)
+	else:
+		_spawn_miner(pos)
+	Game.show_toast("Hauler ready" if kind == BuildYard.HAULER else "Miner ready")
+
+
+func _spawn_miner(world_pos: Vector3) -> Miner:
+	var index := 0
+	for miner in miners:
+		if not (miner is Hauler):
+			index += 1
+	var unit := Miner.new()
+	unit.name = "Miner%d" % (index + 1)
+	add_child(unit)
+	unit.setup(cave, store, board, world_pos, index)
+	miners.append(unit)
+	input_controller.miners = miners
+	return unit
+
+
+func _spawn_hauler(world_pos: Vector3) -> Hauler:
+	var count := 0
+	for miner in miners:
+		if miner is Hauler:
+			count += 1
+	var unit := Hauler.new()
+	unit.name = "Hauler%d" % (count + 1)
+	add_child(unit)
+	unit.setup(cave, store, board, world_pos)
+	if count > 0:
+		unit.unit_name = "Hauler %d" % (count + 1)
+		var label := unit.get_node_or_null("Name") as Label3D
+		if label:
+			label.text = unit.display_name()
+	miners.append(unit)
+	input_controller.miners = miners
+	return unit
+
+
 func _restart() -> void:
 	get_tree().reload_current_scene()
 
@@ -295,6 +340,8 @@ func _run_launch_hooks() -> void:
 		await _shot_haul(_shot_path(args, "--haulshot", "/tmp/rocks_haul.png"))
 	elif args.has("--crystalshot"):
 		await _shot_crystal(_shot_path(args, "--crystalshot", "/tmp/rocks_crystal.png"))
+	elif args.has("--worksshot"):
+		await _shot_works(_shot_path(args, "--worksshot", "/tmp/rocks_works.png"))
 	elif args.has("--lookat"):
 		# --lookat x,y,distance,pitch,yaw path
 		var idx := args.find("--lookat")
@@ -494,6 +541,48 @@ func _hauler() -> Hauler:
 	return null
 
 
+func _shot_works(path: String) -> void:
+	var start := cave.world_to_tile(cave.base_center())
+	var tile := Vector2i(-1, -1)
+	var best := 1_000_000
+	for y in cave.level.height:
+		for x in cave.level.width:
+			var candidate := Vector2i(x, y)
+			if cave.yard.reject_reason(BuildYard.WORKS, candidate) != "":
+				continue
+			var dist := absi(candidate.x - start.x) + absi(candidate.y - start.y)
+			# Prefer open floor beside the Tool Store so both buildings read in one frame.
+			if dist < 3 or dist > 5:
+				continue
+			if dist < best:
+				best = dist
+				tile = candidate
+	if tile.x < 0:
+		for radius in range(2, 6):
+			for y in range(start.y - radius, start.y + radius + 1):
+				for x in range(start.x - radius, start.x + radius + 1):
+					var candidate := Vector2i(x, y)
+					if cave.yard.reject_reason(BuildYard.WORKS, candidate) == "":
+						tile = candidate
+						break
+				if tile.x >= 0:
+					break
+			if tile.x >= 0:
+				break
+	if tile.x >= 0:
+		cave.yard.place(BuildYard.WORKS, tile)
+		cave.yard.set_selected_works(tile)
+		camera_rig.position = cave.tile_to_world(tile).lerp(cave.base_center(), 0.35)
+		for miner in miners:
+			miner.global_position = cave.base_center() + Vector3(-3.4, 0, -2.2)
+	camera_rig.distance = 9.0
+	camera_rig.pitch = deg_to_rad(-32.0)
+	camera_rig.yaw = deg_to_rad(28.0)
+	hud.visible = false
+	await get_tree().create_timer(0.25).timeout
+	await _capture_screenshot(path, 0.15)
+
+
 func _shot_crystal(path: String) -> void:
 	var wall := Vector2i(-1, -1)
 	for _step in 80:
@@ -670,6 +759,8 @@ func _run_smoke() -> void:
 		return
 	if not await _smoke_hauler():
 		return
+	if not await _smoke_works():
+		return
 	# Find a loose wall next to the start chamber and dig it.
 	var start := cave.world_to_tile(cave.base_center())
 	var wall := _find_nearby_diggable(start)
@@ -710,6 +801,63 @@ func _run_smoke() -> void:
 		return
 	print("SMOKE_OK dug=", wall, " crystals=", Game.crystals, " ore=", Game.ore)
 	get_tree().quit(0)
+
+
+func _smoke_works() -> bool:
+	var start := cave.world_to_tile(cave.base_center())
+	var tile := Vector2i(-1, -1)
+	for radius in range(2, 6):
+		for y in range(start.y - radius, start.y + radius + 1):
+			for x in range(start.x - radius, start.x + radius + 1):
+				var candidate := Vector2i(x, y)
+				if cave.yard.reject_reason(BuildYard.WORKS, candidate) == "":
+					tile = candidate
+					break
+			if tile.x >= 0:
+				break
+		if tile.x >= 0:
+			break
+	if tile.x < 0 or cave.yard.commit_reason(BuildYard.WORKS, tile) != "Need %d ore" % BuildYard.WORKS_COST:
+		_smoke_fail("a production bay must cost ore")
+		return false
+	Game.add_ore(BuildYard.WORKS_COST + BuildYard.MINER_COST + BuildYard.HAULER_COST)
+	if not cave.yard.queue_site(BuildYard.WORKS, tile):
+		_smoke_fail("could not mark a production bay")
+		return false
+	var builder: Miner = null
+	for miner in miners:
+		if miner.can_build():
+			builder = miner
+			break
+	if builder == null:
+		_smoke_fail("no miner can build the production bay")
+		return false
+	builder.global_position = cave.tile_to_world(tile)
+	builder.order_build(tile)
+	if not await _smoke_until(func(): return cave.yard.has_works(tile), BuildYard.WORKS_TIME + 2.0):
+		_smoke_fail("miner did not construct the production bay")
+		return false
+	var before := miners.size()
+	if cave.yard.start_job(tile, BuildYard.MINER) != "":
+		_smoke_fail("the bay refused a miner")
+		return false
+	if not await _smoke_until(func(): return miners.size() > before, BuildYard.MINER_TIME + 2.0):
+		_smoke_fail("the bay did not produce a miner")
+		return false
+	if miners[miners.size() - 1] is Hauler:
+		_smoke_fail("the bay did not produce a miner")
+		return false
+	if cave.yard.start_job(tile, BuildYard.HAULER) != "":
+		_smoke_fail("the bay refused a hauler")
+		return false
+	if not await _smoke_until(func(): return miners.size() > before + 1, BuildYard.HAULER_TIME + 2.0):
+		_smoke_fail("the bay did not produce a hauler")
+		return false
+	if not miners[miners.size() - 1] is Hauler:
+		_smoke_fail("the bay did not produce a hauler")
+		return false
+	print("SMOKE_WORKS units=", miners.size())
+	return true
 
 
 func _smoke_hauler() -> bool:
@@ -937,6 +1085,16 @@ func _find_nearby_diggable(origin: Vector2i) -> Vector2i:
 				if cave.is_diggable(t) and cave.is_reachable_stand(origin, t):
 					return t
 	return Vector2i(-1, -1)
+
+
+func _smoke_until(done: Callable, seconds: float) -> bool:
+	var left := seconds
+	while left > 0.0:
+		if done.call():
+			return true
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+	return done.call()
 
 
 func _smoke_fail(reason: String) -> void:

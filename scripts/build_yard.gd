@@ -1,18 +1,30 @@
 class_name BuildYard
 extends Node3D
 
-## Player-built light pods and paths. A click marks a site and spends ore.
-## Miners then construct it. Lights must stand near the Tool Store or a
-## finished light pod. Finished paths speed miners up.
+## Player-built light pods, paths, and the production bay. A click marks a site
+## and spends ore. Miners then construct it. Lights must stand near the Tool
+## Store, a finished light pod, or a finished bay. Finished paths speed miners
+## up. A finished bay can produce miners and haulers.
+
+signal unit_ready(tile: Vector2i, kind: String)
 
 const LIGHT := "light"
 const PATH := "path"
+const WORKS := "works"
+const MINER := "miner"
+const HAULER := "hauler"
 const LIGHT_RANGE := 3
 const PATH_SPEED := 1.3
 const LIGHT_COST := 3
 const PATH_COST := 1
+const WORKS_COST := 8
+const MINER_COST := 4
+const HAULER_COST := 6
 const LIGHT_TIME := 3.2
 const PATH_TIME := 1.4
+const WORKS_TIME := 5.5
+const MINER_TIME := 4.0
+const HAULER_TIME := 5.0
 
 var cave: CaveWorld
 var store_tiles: Array[Vector2i] = []
@@ -21,6 +33,9 @@ var store_tiles: Array[Vector2i] = []
 var _built: Dictionary = {}
 ## Unfinished sites. tile -> {kind, progress, cost}
 var _sites: Dictionary = {}
+## Production jobs. tile -> {kind, left, cost}
+var _jobs: Dictionary = {}
+var selected_works: Vector2i = Vector2i(-1, -1)
 var _nodes: Dictionary = {}
 var _ghost: Node3D
 var _ghost_kind: String = ""
@@ -39,15 +54,69 @@ func setup(p_cave: CaveWorld, p_store_tiles: Array[Vector2i]) -> void:
 
 
 func cost_of(kind: String) -> int:
-	return LIGHT_COST if kind == LIGHT else PATH_COST
+	if kind == LIGHT:
+		return LIGHT_COST
+	if kind == WORKS:
+		return WORKS_COST
+	if kind == MINER:
+		return MINER_COST
+	if kind == HAULER:
+		return HAULER_COST
+	return PATH_COST
 
 
 func build_time(kind: String) -> float:
-	return LIGHT_TIME if kind == LIGHT else PATH_TIME
+	if kind == LIGHT:
+		return LIGHT_TIME
+	if kind == WORKS:
+		return WORKS_TIME
+	if kind == MINER:
+		return MINER_TIME
+	if kind == HAULER:
+		return HAULER_TIME
+	return PATH_TIME
 
 
 func has_path(tile: Vector2i) -> bool:
 	return str(_built.get(tile, "")) == PATH
+
+
+func has_works(tile: Vector2i) -> bool:
+	return str(_built.get(tile, "")) == WORKS
+
+
+func job_kind(tile: Vector2i) -> String:
+	return str(_jobs[tile]["kind"]) if _jobs.has(tile) else ""
+
+
+func start_job(tile: Vector2i, kind: String) -> String:
+	if not has_works(tile):
+		return "Build the production bay first"
+	if kind != MINER and kind != HAULER:
+		return "The bay builds miners and haulers"
+	if _jobs.has(tile):
+		return "The bay is already building"
+	var cost := cost_of(kind)
+	if Game.ore < cost:
+		return "Need %d ore" % cost
+	if not Game.spend_ore(cost):
+		return "Need %d ore" % cost
+	_jobs[tile] = {"kind": kind, "left": build_time(kind), "cost": cost}
+	return ""
+
+
+func _process(delta: float) -> void:
+	if _jobs.is_empty():
+		return
+	var finished: Array[Vector2i] = []
+	for tile in _jobs:
+		_jobs[tile]["left"] = float(_jobs[tile]["left"]) - delta
+		if float(_jobs[tile]["left"]) <= 0.0:
+			finished.append(tile)
+	for tile in finished:
+		var kind := str(_jobs[tile]["kind"])
+		_jobs.erase(tile)
+		unit_ready.emit(tile, kind)
 
 
 func is_site(tile: Vector2i) -> bool:
@@ -87,6 +156,8 @@ func reject_reason(kind: String, tile: Vector2i) -> String:
 			return "Light pods cannot stand on the Tool Store deck"
 		if not _near_building(tile):
 			return "Light pods must be near a building"
+	if kind == WORKS and cave.is_base_deck(tile):
+		return "The production bay cannot stand on the Tool Store deck"
 	return ""
 
 
@@ -174,7 +245,7 @@ func _near_building(tile: Vector2i) -> bool:
 		if _chebyshev(tile, base) <= LIGHT_RANGE:
 			return true
 	for other in _built:
-		if _built[other] == LIGHT and _chebyshev(tile, other) <= LIGHT_RANGE:
+		if (_built[other] == LIGHT or _built[other] == WORKS) and _chebyshev(tile, other) <= LIGHT_RANGE:
 			return true
 	return false
 
@@ -188,6 +259,11 @@ func _on_tile_blocked(tile: Vector2i) -> void:
 		Game.add_ore(int(_sites[tile]["cost"]))
 		_sites.erase(tile)
 	elif _built.has(tile):
+		if _jobs.has(tile):
+			Game.add_ore(int(_jobs[tile]["cost"]))
+			_jobs.erase(tile)
+		if selected_works == tile:
+			selected_works = Vector2i(-1, -1)
 		_built.erase(tile)
 	else:
 		return
@@ -203,6 +279,8 @@ func _spawn_site(kind: String, tile: Vector2i) -> void:
 	_nodes[tile] = root
 	if kind == PATH:
 		_draw_path(root, true, true)
+	elif kind == WORKS:
+		_draw_works(root, true, true)
 	else:
 		_draw_light(root, true, true)
 	_show_progress(tile)
@@ -223,6 +301,8 @@ func _spawn(kind: String, tile: Vector2i) -> void:
 	_nodes[tile] = root
 	if kind == PATH:
 		_draw_path(root, false)
+	elif kind == WORKS:
+		_draw_works(root, false)
 	else:
 		_draw_light(root, false)
 
@@ -232,6 +312,8 @@ func _rebuild_ghost(kind: String, ok: bool) -> void:
 		child.queue_free()
 	if kind == PATH:
 		_draw_path(_ghost, true, ok)
+	elif kind == WORKS:
+		_draw_works(_ghost, true, ok)
 	else:
 		_draw_light(_ghost, true, ok)
 
@@ -308,6 +390,86 @@ func _draw_light(root: Node3D, ghost: bool, ok: bool = true) -> void:
 	lamp.shadow_enabled = false
 	lamp.position = Vector3(0, 1.12, 0.18)
 	root.add_child(lamp)
+
+
+func _draw_works(root: Node3D, ghost: bool, ok: bool = true) -> void:
+	var body := BodyMesh.new(tile_seed(root.position) + 9)
+	body.grime = 0.0 if ghost else 0.85
+	var steel := Palette.GUNMETAL.lerp(Palette.SLATE, 0.15)
+	var plate := Palette.GRAY.lerp(Palette.CONCRETE, 0.2)
+	# Open workshop: no front wall, a tall stack, and a crane that reaches out of the bay.
+	body.box(Vector3(0, 0.05, 0), Vector3(1.90, 0.10, 1.90), Palette.SLATE, 0.45)
+	body.box(Vector3(0, 0.11, 0.15), Vector3(1.42, 0.04, 1.35), Palette.BLACK.lerp(Palette.SLATE, 0.4), 0.2)
+	body.box(Vector3(-0.82, 0.78, -0.06), Vector3(0.20, 1.44, 1.62), steel, 0.35)
+	body.box(Vector3(0.82, 0.78, -0.06), Vector3(0.20, 1.44, 1.62), steel, 0.35)
+	body.box(Vector3(0, 0.78, -0.82), Vector3(1.48, 1.44, 0.16), plate, 0.32)
+	body.box(Vector3(0, 1.56, -0.10), Vector3(1.92, 0.12, 1.70), steel, 0.38)
+	body.box(Vector3(0, 1.68, -0.10), Vector3(1.74, 0.08, 1.52), Palette.SLATE, 0.45)
+	# Lintel and a rolled-up door leave the mouth open.
+	body.box(Vector3(0, 1.42, 0.78), Vector3(1.48, 0.16, 0.10), Palette.ORANGE_DIM.lerp(Palette.ORANGE, 0.45), 0.22)
+	for i in 3:
+		body.box(Vector3(0, 1.28 - float(i) * 0.05, 0.74), Vector3(1.28, 0.03, 0.05), plate, 0.2)
+	# Crane rail runs out past the mouth, with a hook hanging in the opening.
+	body.box(Vector3(0.08, 1.46, 0.42), Vector3(0.10, 0.08, 1.35), Palette.CONCRETE, 0.22)
+	body.box(Vector3(0.08, 1.38, 0.92), Vector3(0.22, 0.10, 0.16), steel, 0.25)
+	body.tube([Vector3(0.08, 1.34, 0.92), Vector3(0.08, 0.78, 0.92)], 0.02, Palette.GRAY, 0.15)
+	body.box(Vector3(0.08, 0.70, 0.92), Vector3(0.14, 0.12, 0.10), Palette.ORANGE, 0.18)
+	# Stack and tank sit outside the shell so the silhouette stays unlike the Tool Store.
+	body.tube([Vector3(-0.62, 1.70, -0.55), Vector3(-0.62, 2.72, -0.55)], 0.11, steel, 0.3)
+	body.box(Vector3(-0.62, 2.78, -0.55), Vector3(0.30, 0.08, 0.30), Palette.ORANGE_DIM, 0.25)
+	body.loft([[0.78, 0.18, 0.18, 1.02, -0.28], [0.16, 0.20, 0.20, 1.02, -0.28]], Palette.GUNMETAL.lerp(Palette.ORANGE_DIM, 0.35), 0.18, 0.45, 8, 0.15, Transform3D.IDENTITY, BodyMesh.BOTH)
+	body.box(Vector3(1.02, 0.82, -0.28), Vector3(0.08, 0.08, 0.08), Palette.ORANGE, 0.2)
+	var mi := MeshInstance3D.new()
+	mi.mesh = body.commit()
+	mi.material_override = _light_material(ghost, ok)
+	root.add_child(mi)
+	if ghost:
+		return
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Palette.AMBER.lerp(Palette.WHITE, 0.35)
+	lamp.light_energy = 2.6
+	lamp.omni_range = 4.6
+	lamp.shadow_enabled = false
+	lamp.position = Vector3(0, 1.15, 0.35)
+	root.add_child(lamp)
+	if selected_works == cave.world_to_tile(root.position):
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.96
+		torus.outer_radius = 1.08
+		torus.rings = 12
+		torus.ring_segments = 6
+		ring.mesh = torus
+		ring.position = Vector3(0, 0.04, 0)
+		ring.scale = Vector3(1, 0.35, 1)
+		ring.material_override = RockFactory.material_for("hazard")
+		root.add_child(ring)
+
+
+func set_selected_works(tile: Vector2i) -> void:
+	var previous := selected_works
+	selected_works = tile
+	if previous.x >= 0 and has_works(previous) and _nodes.has(previous):
+		_redraw_works(previous)
+	if tile.x >= 0 and has_works(tile) and _nodes.has(tile):
+		_redraw_works(tile)
+
+
+func _redraw_works(tile: Vector2i) -> void:
+	var root := _nodes[tile] as Node3D
+	for child in root.get_children():
+		root.remove_child(child)
+		child.free()
+	_draw_works(root, false)
+
+
+func exit_tile(tile: Vector2i) -> Vector2i:
+	var dirs: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]
+	for dir in dirs:
+		var next := tile + dir
+		if cave.level.in_bounds(next) and not cave.is_blocked(next) and not _built.has(next) and not _sites.has(next):
+			return next
+	return cave.nearest_open(tile)
 
 
 func tile_seed(pos: Vector3) -> int:

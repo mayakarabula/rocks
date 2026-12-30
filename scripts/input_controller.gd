@@ -56,7 +56,12 @@ func set_build_kind(kind: String) -> void:
 		yard.hide_ghost()
 	else:
 		var cost := yard.cost_of(build_kind)
-		Game.show_toast("Path costs %d ore. A miner must build it." % cost if build_kind == "path" else "Light pod costs %d ore and must stay near a building." % cost)
+		if build_kind == "path":
+			Game.show_toast("Path costs %d ore. A miner must build it." % cost)
+		elif build_kind == "works":
+			Game.show_toast("Production bay costs %d ore. A miner must build it." % cost)
+		else:
+			Game.show_toast("Light pod costs %d ore and must stay near a building." % cost)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -219,6 +224,24 @@ func _touch_angle() -> float:
 	return (pts[1] - pts[0]).angle()
 
 
+func _close_works() -> void:
+	if yard:
+		yard.set_selected_works(Vector2i(-1, -1))
+	if hud and hud.has_method("set_works_open"):
+		hud.set_works_open(false)
+
+
+func request_produce(kind: String) -> void:
+	if yard == null or yard.selected_works.x < 0:
+		Game.show_toast("Click a finished production bay")
+		return
+	var reason := yard.start_job(yard.selected_works, kind)
+	if reason != "":
+		Game.show_toast(reason)
+		return
+	Game.show_toast("Bay is building a miner" if kind == "miner" else "Bay is building a hauler")
+
+
 func _cancel_build() -> void:
 	build_kind = ""
 	if yard:
@@ -248,7 +271,12 @@ func _try_build(screen_pos: Vector2) -> void:
 				builders += 1
 		if builders == 0:
 			Game.show_toast("Haulers only collect ore and crystals")
-	Game.show_toast("Light pod site marked" if build_kind == "light" else "Path site marked")
+	if build_kind == "light":
+		Game.show_toast("Light pod site marked")
+	elif build_kind == "works":
+		Game.show_toast("Production bay site marked")
+	else:
+		Game.show_toast("Path site marked")
 	_update_build_ghost(screen_pos)
 
 
@@ -261,11 +289,21 @@ func _update_build_ghost(screen_pos: Vector2) -> void:
 func _handle_tap(screen_pos: Vector2, from_touch: bool) -> void:
 	var miner := _miner_at(screen_pos)
 	if miner:
+		_close_works()
 		if Input.is_key_pressed(KEY_SHIFT):
 			_toggle_select(miner)
 		else:
 			_select_only([miner])
 		return
+	var tile := _tile_at(screen_pos)
+	if yard != null and yard.has_works(tile):
+		_select_only([])
+		yard.set_selected_works(tile)
+		if hud and hud.has_method("set_works_open"):
+			hud.set_works_open(true)
+		Game.show_toast("Production bay ready")
+		return
+	_close_works()
 	if from_touch and not selected.is_empty():
 		_handle_command(screen_pos)
 		return

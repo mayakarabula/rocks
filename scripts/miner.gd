@@ -10,6 +10,7 @@ var board: TaskBoard
 var selected: bool = false
 var player_locked: bool = false
 var carrying: String = ""
+var unit_name: String = ""
 var state: State = State.IDLE
 
 var _path: Array[Vector3] = []
@@ -48,6 +49,8 @@ func _suit_color() -> Color:
 
 
 func display_name() -> String:
+	if unit_name != "":
+		return unit_name
 	return "Miner %d" % (_variant + 1)
 
 
