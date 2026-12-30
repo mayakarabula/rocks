@@ -72,6 +72,7 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Production bay | A dark open works. It costs 8 ore, stays off the Tool Store deck, and makes miners and haulers one at a time |
 | Hauler | The wheeled box collects ore and crystals and carries them to the Tool Store. It does not dig or build |
 | Names | Each robot shows its name above it. Humanoid miners all wear the same light amber gear |
+| Standing | Idle robots walk back to the tile in front of the Tool Store and stand there overlapping. A move order leaves that robot where it was sent |
 
 ### Touch / phone
 
