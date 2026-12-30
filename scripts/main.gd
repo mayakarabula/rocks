@@ -239,12 +239,12 @@ func stand_tile() -> Vector2i:
 ## Spread the starting crew around the stand so they do not begin overlapped.
 func _stand_spawn(stand: Vector2i, index: int) -> Vector3:
 	var offsets := [
-		Vector3(-1.35, 0.0, 0.15),
-		Vector3(1.35, 0.0, 0.15),
-		Vector3(-0.35, 0.0, 1.45),
-		Vector3(0.85, 0.0, -1.15),
-		Vector3(-1.45, 0.0, 1.25),
-		Vector3(1.45, 0.0, 1.25),
+		Vector3(-1.7, 0.0, 0.2),
+		Vector3(1.7, 0.0, 0.2),
+		Vector3(-0.4, 0.0, 1.8),
+		Vector3(0.9, 0.0, -1.5),
+		Vector3(-1.8, 0.0, 1.5),
+		Vector3(1.8, 0.0, 1.5),
 	]
 	var origin := cave.tile_to_world(stand)
 	var offset: Vector3 = offsets[index % offsets.size()]
@@ -266,9 +266,9 @@ func _gather_idle_robots() -> void:
 func _flock_robots(delta: float) -> void:
 	if not crew_gathers or Game.mission_won or miners.is_empty():
 		return
-	const GAP := 1.48
-	const PUSH := 3.4
-	const HOME := 0.85
+	const GAP := 1.95
+	const PUSH := 3.8
+	const HOME := 0.7
 	var stand := cave.tile_to_world(stand_tile())
 	var pushes: Array[Vector3] = []
 	pushes.resize(miners.size())
@@ -453,7 +453,7 @@ func _run_launch_hooks() -> void:
 		camera_rig.pitch = deg_to_rad(-40.0)
 		camera_rig.yaw = deg_to_rad(38.0)
 		camera_rig.position = cave.tile_to_world(stand_tile())
-		await get_tree().create_timer(1.6).timeout
+		await get_tree().create_timer(2.4).timeout
 		await _capture_screenshot(_shot_path(args, "--standshot", "/tmp/rocks_stand.png"), 0.2)
 	elif args.has("--standdemo"):
 		camera_rig.distance = 9.4
@@ -462,7 +462,7 @@ func _run_launch_hooks() -> void:
 		camera_rig.position = cave.tile_to_world(stand_tile())
 		await get_tree().create_timer(1.2).timeout
 		miners[0].global_position = cave.tile_to_world(stand_tile()) + Vector3(4.6, 0.0, 0.4)
-		await get_tree().create_timer(4.0).timeout
+		await get_tree().create_timer(5.5).timeout
 		get_tree().quit()
 	elif args.has("--screenshot"):
 		var path := "/tmp/rocks_slice.png"
@@ -1217,7 +1217,7 @@ func _crew_is_spaced() -> bool:
 	for i in miners.size():
 		for j in i:
 			var gap := miners[i].global_position.distance_to(miners[j].global_position)
-			if gap < 1.2:
+			if gap < 1.6:
 				return false
 	return true
 
