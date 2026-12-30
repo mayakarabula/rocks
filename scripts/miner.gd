@@ -16,6 +16,9 @@ var unit_name: String = ""
 var state: State = State.IDLE
 
 var _path: Array[Vector3] = []
+## Set while this miner is driving a quad. The quad places the rider each frame.
+var riding: Quad = null
+var mount_target: Quad = null
 var _speed: float = 4.4
 var _dig_tile: Vector2i = Vector2i(-1, -1)
 var _dig_left: float = 0.0
@@ -100,7 +103,7 @@ func dig_target() -> Vector2i:
 
 
 func is_idle() -> bool:
-	return state == State.IDLE and not player_locked and carrying == ""
+	return state == State.IDLE and not player_locked and carrying == "" and riding == null
 
 
 ## Walking back to the stand. A job can interrupt this; a player move cannot.
@@ -109,16 +112,57 @@ func is_gathering() -> bool:
 
 
 func order_move(tile: Vector2i) -> void:
+	if riding != null:
+		return
 	_cancel_job()
 	holding_position = true
 	player_locked = true
 	_start_move_to_tile(tile, false)
 
 
+## Walk to a quad and climb on when close enough. A hauler or drone cannot drive.
+func order_mount(quad: Quad) -> void:
+	if riding != null or quad == null or self is Hauler:
+		return
+	_cancel_job()
+	mount_target = quad
+	holding_position = true
+	player_locked = true
+	_start_move_to_tile(quad.current_tile(), true)
+
+
+func begin_ride(quad: Quad) -> void:
+	_cancel_job()
+	riding = quad
+	mount_target = null
+	player_locked = true
+	holding_position = true
+	state = State.IDLE
+	_path.clear()
+	if _name_label:
+		_name_label.visible = false
+	# The rider is drawn smaller so the miner reads as sitting in the seat.
+	scale = Vector3.ONE * 0.58
+	set_selected(false)
+
+
+func end_ride(world_pos: Vector3) -> void:
+	riding = null
+	mount_target = null
+	player_locked = false
+	holding_position = false
+	state = State.IDLE
+	_path.clear()
+	global_position = world_pos
+	scale = Vector3.ONE * 1.12
+	if _name_label:
+		_name_label.visible = true
+
+
 ## Walk back toward the stand without taking a player lock, so a job can interrupt.
 ## Stops short of the stand centre so the flock can keep robots spaced apart.
 func order_gather(tile: Vector2i, arrive_radius: float = 2.4) -> void:
-	if player_locked or carrying != "" or holding_position:
+	if riding != null or player_locked or carrying != "" or holding_position:
 		return
 	if state != State.IDLE and state != State.MOVE:
 		return
@@ -138,7 +182,7 @@ func order_gather(tile: Vector2i, arrive_radius: float = 2.4) -> void:
 
 
 func can_flock() -> bool:
-	return state == State.IDLE
+	return state == State.IDLE and riding == null
 
 
 ## Slide away from nearby robots. Stay on open floor, sliding along a wall if needed.
@@ -178,7 +222,7 @@ func accepts_job(kind: String) -> bool:
 
 
 func order_dig(tile: Vector2i) -> void:
-	if not can_dig() or not cave.is_mineable_now(tile):
+	if riding != null or not can_dig() or not cave.is_mineable_now(tile):
 		return
 	_cancel_job()
 	player_locked = true
@@ -186,13 +230,15 @@ func order_dig(tile: Vector2i) -> void:
 
 
 func order_collect(pickup: Pickup) -> void:
+	if riding != null:
+		return
 	_cancel_job()
 	player_locked = true
 	_begin_collect(pickup)
 
 
 func order_build(tile: Vector2i) -> void:
-	if not can_build() or cave.yard == null or not cave.yard.is_site(tile):
+	if riding != null or not can_build() or cave.yard == null or not cave.yard.is_site(tile):
 		return
 	_cancel_job()
 	player_locked = true
@@ -200,7 +246,7 @@ func order_build(tile: Vector2i) -> void:
 
 
 func assign_job(job: Dictionary) -> void:
-	if job.is_empty():
+	if job.is_empty() or riding != null:
 		return
 	player_locked = false
 	holding_position = false
@@ -234,6 +280,7 @@ func notify_world_changed() -> void:
 
 func _cancel_job() -> void:
 	board.release_claim(self)
+	mount_target = null
 	_path.clear()
 	_dig_tile = Vector2i(-1, -1)
 	_build_tile = Vector2i(-1, -1)
@@ -313,9 +360,18 @@ func _fail_order() -> void:
 
 
 func _process(delta: float) -> void:
+	if riding != null:
+		if _rig:
+			_rig.tick(delta, "idle", 1.0)
+		if is_instance_valid(riding):
+			riding.seat_driver()
+		return
 	if _rig:
 		_rig.tick(delta, _pose_name(), _move_scale() if _is_walking() else 1.0)
 	if Game.mission_won:
+		return
+	if mount_target != null:
+		_tick_mount(delta)
 		return
 	if _is_walking():
 		_follow_path(delta)
@@ -374,7 +430,42 @@ func _follow_path(delta: float) -> void:
 		look_at(global_position + dir, Vector3.UP)
 
 
+func _tick_mount(delta: float) -> void:
+	if mount_target == null or not is_instance_valid(mount_target) or mount_target.driver != null:
+		mount_target = null
+		player_locked = false
+		holding_position = false
+		state = State.IDLE
+		_path.clear()
+		return
+	var gap := Vector2(global_position.x - mount_target.global_position.x, global_position.z - mount_target.global_position.z).length()
+	# Idle robots keep about 1.95 apart, so the climb-on range has to reach past that.
+	if gap <= 2.4:
+		var quad := mount_target
+		mount_target = null
+		quad.try_mount(self)
+		return
+	if _path.is_empty():
+		var dest := mount_target.global_position
+		var flat := Vector3(dest.x - global_position.x, 0.0, dest.z - global_position.z)
+		if current_tile() == mount_target.current_tile() and flat.length() > 0.05:
+			var step := minf(_speed * delta, flat.length())
+			var next := global_position + flat.normalized() * step
+			next.y = 0.0
+			if cave == null or not cave.is_blocked(cave.world_to_tile(next)):
+				global_position = next
+			look_at(Vector3(dest.x, global_position.y, dest.z), Vector3.UP)
+			return
+		_start_move_to_tile(mount_target.current_tile(), true)
+		if _path.is_empty():
+			return
+	_follow_path(delta)
+
+
 func _arrive() -> void:
+	if mount_target != null:
+		_tick_mount(get_process_delta_time())
+		return
 	match state:
 		State.MOVE:
 			state = State.IDLE

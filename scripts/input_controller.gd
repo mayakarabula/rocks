@@ -92,6 +92,11 @@ func _process(_delta: float) -> void:
 			_long_press_armed = true
 			box_select_mode = true
 			Game.show_toast("Drag to box-select miners")
+	for miner in selected:
+		if miner.riding != null:
+			_select_only([miner.riding])
+			Game.show_toast("Quad ready to drive")
+			break
 
 
 func _on_mouse_button(event: InputEventMouseButton) -> void:
@@ -243,6 +248,8 @@ func request_produce(kind: String) -> void:
 		Game.show_toast("Bay is building a hauler")
 	elif kind == "drone":
 		Game.show_toast("Bay is building a drone")
+	elif kind == "quad":
+		Game.show_toast("Bay is building a quad")
 	else:
 		Game.show_toast("Bay is building a miner")
 
@@ -319,6 +326,10 @@ func _handle_tap(screen_pos: Vector2, from_touch: bool) -> void:
 
 
 func _handle_command(screen_pos: Vector2) -> void:
+	var unit := _miner_at(screen_pos)
+	if unit is Quad:
+		_command_quad(unit)
+		return
 	var tile := _tile_at(screen_pos)
 	if tile.x < 0:
 		return
@@ -336,7 +347,7 @@ func _handle_command(screen_pos: Vector2) -> void:
 					miner.order_dig(tile)
 					diggers += 1
 			if diggers == 0:
-				Game.show_toast("That unit only collects ore and crystals")
+				Game.show_toast("That unit cannot dig")
 			else:
 				Game.show_toast("Dig order")
 		return
@@ -347,12 +358,50 @@ func _handle_command(screen_pos: Vector2) -> void:
 		return
 	var pickup := cave.pickup_at(tile)
 	if pickup != null:
+		var collectors := 0
 		for miner in selected:
+			if miner is Quad and miner.driver == null:
+				continue
 			miner.order_collect(pickup)
-		Game.show_toast("Collect order")
+			collectors += 1
+		if collectors == 0:
+			Game.show_toast("A robot must mount the quad first")
+		else:
+			Game.show_toast("Collect order")
 		return
+	var movers := 0
 	for miner in selected:
+		if miner is Quad and miner.driver == null:
+			continue
 		miner.order_move(tile)
+		movers += 1
+	if movers == 0:
+		Game.show_toast("A robot must mount the quad first")
+
+
+func _command_quad(quad: Quad) -> void:
+	if selected.size() == 1 and selected[0] == quad:
+		if quad.driver != null:
+			quad.dismount()
+			_select_only([quad])
+			Game.show_toast("Driver dismounted")
+		else:
+			Game.show_toast("Select a miner, then right-click the quad to mount")
+		return
+	var rider: Miner = null
+	for miner in selected:
+		if miner is Hauler or miner is Quad or miner.riding != null:
+			continue
+		rider = miner
+		break
+	if rider == null:
+		Game.show_toast("Only a miner can drive the quad")
+		return
+	if quad.driver != null:
+		Game.show_toast("That quad already has a driver")
+		return
+	rider.order_mount(quad)
+	Game.show_toast("Mounting the quad")
 
 
 func _finish_box_select(end_pos: Vector2) -> void:
@@ -384,7 +433,10 @@ func _miner_at(screen_pos: Vector2) -> Miner:
 	var best: Miner = null
 	var best_d := 36.0
 	for miner in miners:
-		var sp := camera_rig.camera.unproject_position(miner.global_position + Vector3(0, 0.8, 0))
+		if miner.riding != null:
+			continue
+		var lift := 0.55 if miner is Quad else 0.8
+		var sp := camera_rig.camera.unproject_position(miner.global_position + Vector3(0, lift, 0))
 		var d := sp.distance_to(screen_pos)
 		if d < best_d:
 			best_d = d

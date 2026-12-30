@@ -69,6 +69,15 @@ The drone is a small quadcopter, smaller than the hauler. It stays readable as a
 - It uses the same worn material and miner key light as the crew.
 - The drone only collects ore and crystals. It flies over open floor and cannot pass through walls. It does not dig or build.
 
+## Quad
+
+The quad is a four-wheel car, a little longer than the hauler, with room for a miner to sit and drive:
+
+- A cream body over a gunmetal chassis, four larger wheels, a short handlebar, and a dark seat.
+- A small hauler bed at the back holds one collected lump. Headlights and an orange charge panel match the other machines.
+- A mounted miner sits on the seat. The orange selection ring stays on the floor around the car.
+- The quad stays parked until a miner mounts it. It does not dig or build.
+
 ## Cave
 
 - Walls are cut rock: a steep lower face, a ledge, then an upper face up to the dark roof. Each facet has its own shade, with soot at the foot. Rock behind the crest always uses the roof material, so only the face says what the wall is made of.

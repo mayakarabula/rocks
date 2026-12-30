@@ -27,6 +27,7 @@ var _works_btn: Button
 var _miner_btn: Button
 var _hauler_btn: Button
 var _drone_btn: Button
+var _quad_btn: Button
 var _produce_tools: HBoxContainer
 var _works_open: bool = false
 var _build_kind: String = ""
@@ -155,12 +156,15 @@ func _build() -> void:
 	_miner_btn = _big_button("MINER", func(): produce_chosen.emit("miner"))
 	_hauler_btn = _big_button("HAULER", func(): produce_chosen.emit("hauler"))
 	_drone_btn = _big_button("DRONE", func(): produce_chosen.emit("drone"))
+	_quad_btn = _big_button("QUAD", func(): produce_chosen.emit("quad"))
 	_miner_btn.custom_minimum_size = Vector2(108, 56)
 	_hauler_btn.custom_minimum_size = Vector2(108, 56)
 	_drone_btn.custom_minimum_size = Vector2(108, 56)
+	_quad_btn.custom_minimum_size = Vector2(108, 56)
 	_produce_tools.add_child(_miner_btn)
 	_produce_tools.add_child(_hauler_btn)
 	_produce_tools.add_child(_drone_btn)
+	_produce_tools.add_child(_quad_btn)
 
 	_help = Label.new()
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -363,6 +367,8 @@ func _refresh_build_buttons() -> void:
 		_hauler_btn.text = "HAULER %d" % BuildYard.HAULER_COST
 	if _drone_btn:
 		_drone_btn.text = "DRONE %d" % BuildYard.DRONE_COST
+	if _quad_btn:
+		_quad_btn.text = "QUAD %d" % BuildYard.QUAD_COST
 
 
 func set_works_open(on: bool) -> void:
@@ -424,10 +430,10 @@ func _relayout() -> void:
 		_help.visible = true
 		_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 		_help.offset_left = 14
-		_help.offset_top = -312 if _works_open else -248
+		_help.offset_top = -336 if _works_open else -272
 		_help.offset_right = 700
 		_help.offset_bottom = -220 if _works_open else -156
-		_help.text = "WASD pan · Q/E rotate · wheel zoom · drag select · right-click dig/move\nLIGHT, PATH, and WORKS spend ore. A miner builds the site. Click a finished bay to make robots."
+		_help.text = "WASD pan · Q/E rotate · wheel zoom · drag select · right-click dig/move\nLIGHT, PATH, and WORKS spend ore. A miner builds the site. Click a finished bay to make robots.\nSelect a miner, then right-click the quad to mount. Right-click the driven quad to dismount."
 
 	_tools.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_tools.offset_left = 8
