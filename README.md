@@ -19,7 +19,7 @@ Headless check:
 ```bash
 godot --headless --path . --import
 godot --headless --path . -- --smoke
-godot --path . -- --ps2-height 270
+godot --path . -- --ps2-height 720
 ```
 
 ## Play in the browser

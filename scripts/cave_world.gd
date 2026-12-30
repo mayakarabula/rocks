@@ -125,7 +125,7 @@ func _grow_seam(open_tile: Vector2i, dir: Vector2i, kind: String) -> void:
 	if (open_tile.x + open_tile.y) % 2 == 0:
 		var pos := terrain.face_point(open_tile, dir, 0.0, 0.0) + outward * 0.35
 		pos.y = 1.0
-		_add_seam_light(pos, Palette.ORANGE if crystal else Palette.AMBER, 1.5 if crystal else 0.9, 4.4, open_tile + dir)
+		_add_seam_light(pos, Palette.GREEN if crystal else Palette.AMBER, 1.5 if crystal else 0.9, 4.4, open_tile + dir)
 
 
 func _add_seam_light(pos: Vector3, color: Color, energy: float, light_range: float, wall: Vector2i) -> void:

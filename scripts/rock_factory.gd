@@ -206,7 +206,7 @@ static func _ground_texel(kind: String, x: int, y: int, layers: Dictionary) -> C
 		"crystal":
 			c = Palette.CONCRETE.lerp(Palette.BONE, patch * 0.7)
 			if crack > 0.5:
-				c = Palette.ORANGE.lerp(Palette.BONE, 0.25 + grit * 0.3)
+				c = Palette.GREEN.lerp(Palette.WHITE, 0.18 + grit * 0.28)
 		"unstable":
 			c = Palette.ORANGE_DIM.lerp(Palette.CONCRETE, 0.15 + patch * 0.5).darkened(crack * 0.85)
 		"rubble":
@@ -269,17 +269,17 @@ static func _noise(x: int, y: int, seed: int) -> float:
 	return float(n & 0x7fffffff) / 2147483647.0
 
 
-## Helmet-sized cluster. Facets carry their own orange-to-white tones, so it
+## Helmet-sized cluster. Facets carry their own green-to-white tones, so it
 ## glows without clipping to a flat white blob.
 static func _make_crystal_cluster() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var tones := [
-		Palette.ORANGE,
-		Palette.ORANGE.lerp(Palette.WHITE, 0.62),
-		Palette.ORANGE.lerp(Palette.AMBER, 0.6),
-		Palette.ORANGE.lerp(Palette.WHITE, 0.32),
-		Palette.ORANGE_DIM.lerp(Palette.ORANGE, 0.45),
+		Palette.GREEN,
+		Palette.GREEN.lerp(Palette.WHITE, 0.62),
+		Palette.GREEN.lerp(Palette.GREEN_DIM, 0.35),
+		Palette.GREEN.lerp(Palette.WHITE, 0.32),
+		Palette.GREEN_DIM.lerp(Palette.GREEN, 0.45),
 	]
 	var shards := [
 		[Vector3(0, -0.02, 0), Vector3(0, 0, 0.10), 0.095, 0.27],
