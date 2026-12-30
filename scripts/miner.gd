@@ -103,6 +103,11 @@ func is_idle() -> bool:
 	return state == State.IDLE and not player_locked and carrying == ""
 
 
+## Walking back to the stand. A job can interrupt this; a player move cannot.
+func is_gathering() -> bool:
+	return state == State.MOVE and not player_locked and not holding_position and carrying == ""
+
+
 func order_move(tile: Vector2i) -> void:
 	_cancel_job()
 	holding_position = true
@@ -133,7 +138,7 @@ func order_gather(tile: Vector2i, arrive_radius: float = 2.4) -> void:
 
 
 func can_flock() -> bool:
-	return state == State.IDLE or state == State.MOVE
+	return state == State.IDLE
 
 
 ## Slide away from nearby robots. Stay on open floor, sliding along a wall if needed.

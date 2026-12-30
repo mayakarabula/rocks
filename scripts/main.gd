@@ -226,7 +226,7 @@ func _assign_idle_miners() -> void:
 			continue
 		if miner.player_locked:
 			continue
-		if miner.state != Miner.State.IDLE:
+		if miner.state != Miner.State.IDLE and not miner.is_gathering():
 			continue
 		var job := board.claim_best_job(miner)
 		if not job.is_empty():
