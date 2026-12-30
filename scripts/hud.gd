@@ -26,6 +26,7 @@ var _path_btn: Button
 var _works_btn: Button
 var _miner_btn: Button
 var _hauler_btn: Button
+var _drone_btn: Button
 var _produce_tools: HBoxContainer
 var _works_open: bool = false
 var _build_kind: String = ""
@@ -153,8 +154,13 @@ func _build() -> void:
 	root.add_child(_produce_tools)
 	_miner_btn = _big_button("MINER", func(): produce_chosen.emit("miner"))
 	_hauler_btn = _big_button("HAULER", func(): produce_chosen.emit("hauler"))
+	_drone_btn = _big_button("DRONE", func(): produce_chosen.emit("drone"))
+	_miner_btn.custom_minimum_size = Vector2(108, 56)
+	_hauler_btn.custom_minimum_size = Vector2(108, 56)
+	_drone_btn.custom_minimum_size = Vector2(108, 56)
 	_produce_tools.add_child(_miner_btn)
 	_produce_tools.add_child(_hauler_btn)
+	_produce_tools.add_child(_drone_btn)
 
 	_help = Label.new()
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -355,6 +361,8 @@ func _refresh_build_buttons() -> void:
 		_miner_btn.text = "MINER %d" % BuildYard.MINER_COST
 	if _hauler_btn:
 		_hauler_btn.text = "HAULER %d" % BuildYard.HAULER_COST
+	if _drone_btn:
+		_drone_btn.text = "DRONE %d" % BuildYard.DRONE_COST
 
 
 func set_works_open(on: bool) -> void:

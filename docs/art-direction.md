@@ -60,6 +60,15 @@ The hauler is a small wheeled box, not a second humanoid. It stays readable besi
 - It uses the same worn material and miner key light as the crew, and the same orange selection ring.
 - The hauler only collects ore and crystals. It does not dig or build.
 
+## Drone
+
+The drone is a small quadcopter, smaller than the hauler. It stays readable as a flying collector:
+
+- A cream body with a gray lid, an orange charge panel, and a short nose lamp. Four gunmetal arms carry spinning rotors.
+- It hovers above the floor. A claw under the belly holds a collected lump. The orange selection ring stays on the floor below it.
+- It uses the same worn material and miner key light as the crew.
+- The drone only collects ore and crystals. It flies over open floor and cannot pass through walls. It does not dig or build.
+
 ## Cave
 
 - Walls are cut rock: a steep lower face, a ledge, then an upper face up to the dark roof. Each facet has its own shade, with soot at the foot. Rock behind the crest always uses the roof material, so only the face says what the wall is made of.
