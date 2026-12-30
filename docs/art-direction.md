@@ -47,6 +47,16 @@ Miners stay small against the cave. They are humanoid robots built to a human cr
 - One warm `SpotLight3D` headlamp per miner aims below the horizon to light the floor and walls ahead, with a faint dithered cone. Shadows stay off for mobile and web.
 - About 1,700 triangles per miner. Animation is sampled at 12 fps: idle, walk, dig, and carry.
 
+## Hauler
+
+The hauler is a small wheeled box, not a second humanoid. It stays readable beside the miners and the cave:
+
+- Two stacked cases: a cream lower shell with round headlights and vent slots, and a gray upper shell with an orange charge panel, a dark hatch, and a short control stick.
+- Four gunmetal wheels with cream hubs, on a dark chassis with short springs. The body rides a little above the floor.
+- Headlights light the floor ahead, weaker than a miner headlamp. A collected lump rides on the hatch.
+- It uses the same worn material and miner key light as the crew, and the same orange selection ring.
+- The hauler only collects ore and crystals. It does not dig or build.
+
 ## Cave
 
 - Walls are cut rock: a steep lower face, a ledge, then an upper face up to the dark roof. Each facet has its own shade, with soot at the foot. Rock behind the crest always uses the roof material, so only the face says what the wall is made of.

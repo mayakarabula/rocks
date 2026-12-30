@@ -105,6 +105,16 @@ func release_claim(miner: Node) -> void:
 			job["claimed_by"] = null
 
 
+func drop_pickup_job(pickup: Node) -> void:
+	var changed := false
+	for i in range(jobs.size() - 1, -1, -1):
+		if jobs[i]["pickup"] == pickup:
+			jobs.remove_at(i)
+			changed = true
+	if changed:
+		jobs_changed.emit()
+
+
 func complete_job_for(miner: Node) -> void:
 	for i in range(jobs.size() - 1, -1, -1):
 		if jobs[i]["claimed_by"] == miner:
@@ -122,12 +132,14 @@ func claim_best_job(miner: Node3D) -> Dictionary:
 	for job in jobs:
 		if job["claimed_by"] != null:
 			continue
+		if miner.has_method("accepts_job") and not miner.accepts_job(str(job["kind"])):
+			continue
 		if job["kind"] == "dig" and not cave.is_diggable(job["tile"]):
 			continue
 		if job["kind"] == "build" and (cave.yard == null or not cave.yard.is_site(job["tile"])):
 			continue
 		if str(job["kind"]).begins_with("collect"):
-			var pickup: Node = job["pickup"]
+			var pickup = job["pickup"]
 			if pickup == null or not is_instance_valid(pickup) or pickup.collected:
 				continue
 		if not _reachable(from_tile, job):
@@ -167,7 +179,7 @@ func _cleanup_stale() -> void:
 			jobs.remove_at(i)
 			changed = true
 		elif str(job["kind"]).begins_with("collect"):
-			var pickup: Node = job["pickup"]
+			var pickup = job["pickup"]
 			if pickup == null or not is_instance_valid(pickup) or pickup.collected:
 				jobs.remove_at(i)
 				changed = true

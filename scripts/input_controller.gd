@@ -241,8 +241,13 @@ func _try_build(screen_pos: Vector2) -> void:
 		return
 	board.enqueue_build(tile)
 	if not selected.is_empty():
+		var builders := 0
 		for miner in selected:
-			miner.order_build(tile)
+			if miner.can_build():
+				miner.order_build(tile)
+				builders += 1
+		if builders == 0:
+			Game.show_toast("Haulers only collect ore and crystals")
 	Game.show_toast("Light pod site marked" if build_kind == "light" else "Path site marked")
 	_update_build_ghost(screen_pos)
 
@@ -282,14 +287,26 @@ func _handle_command(screen_pos: Vector2) -> void:
 			board.enqueue_dig(tile)
 			Game.show_toast("Dig queued")
 		else:
+			var diggers := 0
 			for miner in selected:
-				miner.order_dig(tile)
-			Game.show_toast("Dig order")
+				if miner.can_dig():
+					miner.order_dig(tile)
+					diggers += 1
+			if diggers == 0:
+				Game.show_toast("Haulers only collect ore and crystals")
+			else:
+				Game.show_toast("Dig order")
 		return
 	if cave.is_blocked(tile):
 		Game.show_toast("That rock cannot be dug")
 		return
 	if selected.is_empty():
+		return
+	var pickup := cave.pickup_at(tile)
+	if pickup != null:
+		for miner in selected:
+			miner.order_collect(pickup)
+		Game.show_toast("Collect order")
 		return
 	for miner in selected:
 		miner.order_move(tile)

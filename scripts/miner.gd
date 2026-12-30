@@ -18,7 +18,7 @@ var _dig_tile: Vector2i = Vector2i(-1, -1)
 var _dig_left: float = 0.0
 var _build_tile: Vector2i = Vector2i(-1, -1)
 var _target_pickup: Pickup = null
-var _rig: MinerRig
+var _rig: Node
 var _variant: int = 0
 
 
@@ -81,8 +81,20 @@ func order_move(tile: Vector2i) -> void:
 	_start_move_to_tile(tile, false)
 
 
+func can_dig() -> bool:
+	return true
+
+
+func can_build() -> bool:
+	return true
+
+
+func accepts_job(kind: String) -> bool:
+	return kind != ""
+
+
 func order_dig(tile: Vector2i) -> void:
-	if not cave.is_mineable_now(tile):
+	if not can_dig() or not cave.is_mineable_now(tile):
 		return
 	_cancel_job()
 	player_locked = true
@@ -96,7 +108,7 @@ func order_collect(pickup: Pickup) -> void:
 
 
 func order_build(tile: Vector2i) -> void:
-	if cave.yard == null or not cave.yard.is_site(tile):
+	if not can_build() or cave.yard == null or not cave.yard.is_site(tile):
 		return
 	_cancel_job()
 	player_locked = true
@@ -107,6 +119,8 @@ func assign_job(job: Dictionary) -> void:
 	if job.is_empty():
 		return
 	player_locked = false
+	if not accepts_job(str(job["kind"])):
+		return
 	if job["kind"] == "dig":
 		_begin_dig(job["tile"])
 	elif job["kind"] == "build":
@@ -364,6 +378,7 @@ func _tick_collect() -> void:
 		return
 	carrying = _target_pickup.kind
 	_target_pickup.collected = true
+	board.drop_pickup_job(_target_pickup)
 	_target_pickup.queue_free()
 	_target_pickup = null
 	_show_carry()
