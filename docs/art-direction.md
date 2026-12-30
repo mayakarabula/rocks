@@ -6,11 +6,13 @@ Rocks uses a PS2-era cassette-futurism look: chunky retro-industrial hardware, w
 
 | Token | Hex | Role |
 | --- | --- | --- |
-| WHITE | `#F3EEE4` | UI highlights, lamp cores, crystal cores |
+| WHITE | `#F3EEE4` | UI highlights, lamp cores, crystal highlights |
 | BONE | `#E8DCC4` | Miner suits, panel faces, worn Tool Store paint |
-| ORANGE | `#E36B12` | Hazard stripes, UI accents, crystal/ore glow |
+| ORANGE | `#E36B12` | Hazard stripes, UI accents, ore glow |
 | ORANGE_DIM | `#A34A0C` | Worn orange, deep hazard shadow |
 | AMBER | `#C9842A` | Ore metal, warm work lights |
+| GREEN | `#3F9A4C` | Crystal facets, crystal glow |
+| GREEN_DIM | `#246B32` | Deep crystal shadow |
 | CONCRETE | `#8D8982` | Loose rock, dusty floors |
 | GRAY | `#6A6E72` | Hard rock, cave floors, roof faces, secondary machinery |
 | GUNMETAL | `#3E4448` | Cave roof grit, machine frames, Tool Store trim |
@@ -18,7 +20,7 @@ Rocks uses a PS2-era cassette-futurism look: chunky retro-industrial hardware, w
 | BLACK | `#0A0A0B` | UI chrome, visors, deep shadow |
 | VOID | `#050506` | Fog, background, cave dark |
 
-Do not introduce cyan, green, teal, or toy-plastic colours. Crystals glow orange/white. Ore reads as amber metal in gray rock.
+Do not introduce cyan, teal, or toy-plastic colours. Green is reserved for crystals. Crystals glow green, with pale facet highlights. Ore reads as amber metal in gray rock.
 
 ## Readability
 
@@ -61,8 +63,8 @@ The hauler is a small wheeled box, not a second humanoid. It stays readable besi
 ## Cave
 
 - Walls are cut rock: a steep lower face, a ledge, then an upper face up to the dark roof. Each facet has its own shade, with soot at the foot. Rock behind the crest always uses the roof material, so only the face says what the wall is made of.
-- Each wall type has its own cracks and tones. Ore shows amber veins, crystal walls show glowing cracks, and unstable rock is orange and pulses before it falls.
-- Rock and floor are cool, dark gray, so warm colours belong to miners, ore, crystals, and hazards. Props are grimy and dull for the same reason.
+- Each wall type has its own cracks and tones. Ore shows amber veins, crystal walls show glowing green cracks, and unstable rock is orange and pulses before it falls.
+- Rock and floor are cool, dark gray, so warm colours belong to miners, ore, and hazards. Crystal green is the one cool accent. Props are grimy and dull for the same reason.
 - While a wall is drilled it darkens steadily toward charcoal, the way Rock Raiders showed dig progress. The outline stays on until the wall breaks.
 - Only walls that touch reachable floor can be queued or ordered. Buried or sealed walls stay unmarked.
 - Floors stay darker and quieter than the walls and miners: packed dust and gravel, sooty at the edges. Steel deck plates surround the Tool Store, darkened and sooted so the pad sits in the cave floor.
@@ -75,7 +77,7 @@ The hauler is a small wheeled box, not a second humanoid. It stays readable besi
 ## Rendering notes
 
 - Compatibility renderer, nearest-filtered low-res textures.
-- The 3D view renders at a low internal height (`PS2_INTERNAL_HEIGHT`, default 270, so 1280×720 becomes 480×270) and upscales with `SCALING_3D_MODE_NEAREST`. Aspect is preserved on portrait phones. HUD and text stay at full window resolution. Override the height at launch with `--ps2-height 360` (or similar) when checking readability.
+- The 3D view renders at `PS2_INTERNAL_HEIGHT`, default 720, and upscales with `SCALING_3D_MODE_NEAREST` only when the window is taller than that. A 1280×720 window shows the cave at full resolution, so robot names and wall detail stay readable when the view is stretched to a laptop screen. Aspect is preserved on portrait phones. HUD and text stay at full window resolution. Override the height at launch with `--ps2-height 540` (or similar).
 - Distance fog fades to VOID.
 - A cheap grade adds light colour banding and scanline hints on the 3D view. A 4×4 Bayer dither runs before the quantize so lamp falloff does not form hard concentric rings. The dither grid follows the low-res 3D pixels.
 - UI is chunky black panels with orange bevels, hazard-stripe headers, and bundled JetBrains Mono (`assets/fonts/`).

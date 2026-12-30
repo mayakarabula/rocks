@@ -36,14 +36,15 @@ func _ready() -> void:
 	_run_launch_hooks()
 
 
-const PS2_INTERNAL_HEIGHT := 270.0
+const PS2_INTERNAL_HEIGHT := 720.0
 var ps2_internal_height := PS2_INTERNAL_HEIGHT
 
 func _apply_ps2_scale() -> void:
 	var vp := get_viewport()
 	var height := maxf(vp.get_visible_rect().size.y, 1.0)
-	# Keep aspect: 720p lands on 480x270. HUD stays at full window resolution.
-	vp.scaling_3d_scale = clampf(ps2_internal_height / height, 0.2, 1.0)
+	# Keep aspect. 720p renders the cave at full height so names stay readable
+	# when the window is stretched. HUD stays at full window resolution.
+	vp.scaling_3d_scale = clampf(ps2_internal_height / height, 0.35, 1.0)
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST
 	if not vp.size_changed.is_connected(_apply_ps2_scale):
 		vp.size_changed.connect(_apply_ps2_scale)
@@ -292,6 +293,8 @@ func _run_launch_hooks() -> void:
 		await _shot_carry(_shot_path(args, "--carryshot", "/tmp/rocks_carry.png"))
 	elif args.has("--haulshot"):
 		await _shot_haul(_shot_path(args, "--haulshot", "/tmp/rocks_haul.png"))
+	elif args.has("--crystalshot"):
+		await _shot_crystal(_shot_path(args, "--crystalshot", "/tmp/rocks_crystal.png"))
 	elif args.has("--lookat"):
 		# --lookat x,y,distance,pitch,yaw path
 		var idx := args.find("--lookat")
@@ -327,7 +330,7 @@ func _read_ps2_height_arg() -> void:
 	var args := OS.get_cmdline_user_args()
 	var idx := args.find("--ps2-height")
 	if idx >= 0 and idx + 1 < args.size():
-		ps2_internal_height = clampf(float(args[idx + 1]), 120.0, 720.0)
+		ps2_internal_height = clampf(float(args[idx + 1]), 120.0, 1080.0)
 
 
 func _shot_tunnel(path: String) -> void:
@@ -489,6 +492,42 @@ func _hauler() -> Hauler:
 		if miner is Hauler:
 			return miner
 	return null
+
+
+func _shot_crystal(path: String) -> void:
+	var wall := Vector2i(-1, -1)
+	for _step in 80:
+		wall = _find_open_crystal()
+		if wall.x >= 0:
+			break
+		var start := cave.world_to_tile(cave.base_center())
+		var next := _find_nearby_diggable(start)
+		if next.x < 0:
+			break
+		cave.dig_tile(next)
+	if wall.x < 0:
+		wall = _find_open_crystal()
+	var stand := cave.adjacent_open(wall, cave.world_to_tile(cave.base_center())) if wall.x >= 0 else Vector2i(-1, -1)
+	if stand.x >= 0:
+		camera_rig.position = cave.tile_to_world(stand)
+		var face := cave.tile_to_world(wall) - camera_rig.position
+		camera_rig.yaw = atan2(face.x, face.z)
+	camera_rig.distance = 6.0
+	camera_rig.pitch = deg_to_rad(-20.0)
+	hud.visible = false
+	await get_tree().create_timer(0.3).timeout
+	await _capture_screenshot(path, 0.2)
+
+
+func _find_open_crystal() -> Vector2i:
+	for y in cave.level.height:
+		for x in cave.level.width:
+			var tile := Vector2i(x, y)
+			if cave.wall_kind(tile) != "crystal":
+				continue
+			if cave.adjacent_open(tile, cave.world_to_tile(cave.base_center())).x >= 0:
+				return tile
+	return Vector2i(-1, -1)
 
 
 func _shot_haul(path: String) -> void:

@@ -2,13 +2,15 @@ class_name Palette
 extends RefCounted
 
 ## Single source of truth for the Rocks cassette-futurism palette.
-## Keep new art inside WHITE / ORANGE / GRAY / BLACK.
+## Keep new art inside WHITE / ORANGE / GRAY / BLACK, except crystal green.
 
 const WHITE := Color("F3EEE4")
 const BONE := Color("E8DCC4")
 const ORANGE := Color("E36B12")
 const ORANGE_DIM := Color("A34A0C")
 const AMBER := Color("C9842A")
+const GREEN := Color("3F9A4C")
+const GREEN_DIM := Color("246B32")
 const CONCRETE := Color("8D8982")
 const GRAY := Color("6A6E72")
 const GUNMETAL := Color("3E4448")
@@ -22,6 +24,8 @@ const HEX := {
 	"ORANGE": "E36B12",
 	"ORANGE_DIM": "A34A0C",
 	"AMBER": "C9842A",
+	"GREEN": "3F9A4C",
+	"GREEN_DIM": "246B32",
 	"CONCRETE": "8D8982",
 	"GRAY": "6A6E72",
 	"GUNMETAL": "3E4448",

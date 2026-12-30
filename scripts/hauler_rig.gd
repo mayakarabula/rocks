@@ -53,7 +53,7 @@ func show_carry(kind: String) -> void:
 		_carry.mesh = RockFactory.crystal_mesh()
 		_carry.material_override = RockFactory.material_for("crystal_glow")
 		_carry.scale = Vector3.ONE * 0.82
-		_carry_glow.light_color = Palette.ORANGE
+		_carry_glow.light_color = Palette.GREEN
 	_carry_glow.light_energy = 0.7
 
 
