@@ -103,6 +103,11 @@ func is_idle() -> bool:
 	return state == State.IDLE and not player_locked and carrying == ""
 
 
+## Walking back to the stand. A job can interrupt this; a player move cannot.
+func is_gathering() -> bool:
+	return state == State.MOVE and not player_locked and not holding_position and carrying == ""
+
+
 func order_move(tile: Vector2i) -> void:
 	_cancel_job()
 	holding_position = true
@@ -133,23 +138,24 @@ func order_gather(tile: Vector2i, arrive_radius: float = 2.4) -> void:
 
 
 func can_flock() -> bool:
-	return state == State.IDLE or state == State.MOVE
+	return state == State.IDLE
 
 
 ## Slide away from nearby robots. Stay on open floor, sliding along a wall if needed.
 func nudge_apart(step: Vector3) -> void:
 	if cave == null or step.length() < 0.0001:
 		return
+	var height := global_position.y
 	var next := global_position + Vector3(step.x, 0.0, step.z)
-	next.y = 0.0
+	next.y = height
 	if not cave.is_blocked(cave.world_to_tile(next)):
 		global_position = next
 		return
-	var slide_x := Vector3(global_position.x + step.x, 0.0, global_position.z)
+	var slide_x := Vector3(global_position.x + step.x, height, global_position.z)
 	if not cave.is_blocked(cave.world_to_tile(slide_x)):
 		global_position = slide_x
 		return
-	var slide_z := Vector3(global_position.x, 0.0, global_position.z + step.z)
+	var slide_z := Vector3(global_position.x, height, global_position.z + step.z)
 	if not cave.is_blocked(cave.world_to_tile(slide_z)):
 		global_position = slide_z
 

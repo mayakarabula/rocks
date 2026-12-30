@@ -4,7 +4,7 @@ extends Node3D
 ## Player-built light pods, paths, and the production bay. A click marks a site
 ## and spends ore. Miners then construct it. Lights must stand near the Tool
 ## Store, a finished light pod, or a finished bay. Finished paths speed miners
-## up. A finished bay can produce miners and haulers.
+## up. A finished bay can produce miners, haulers, and drones.
 
 signal unit_ready(tile: Vector2i, kind: String)
 
@@ -13,6 +13,7 @@ const PATH := "path"
 const WORKS := "works"
 const MINER := "miner"
 const HAULER := "hauler"
+const DRONE := "drone"
 const LIGHT_RANGE := 3
 const PATH_SPEED := 1.3
 const LIGHT_COST := 3
@@ -20,11 +21,13 @@ const PATH_COST := 1
 const WORKS_COST := 8
 const MINER_COST := 4
 const HAULER_COST := 6
+const DRONE_COST := 5
 const LIGHT_TIME := 3.2
 const PATH_TIME := 1.4
 const WORKS_TIME := 5.5
 const MINER_TIME := 4.0
 const HAULER_TIME := 5.0
+const DRONE_TIME := 4.5
 
 var cave: CaveWorld
 var store_tiles: Array[Vector2i] = []
@@ -62,6 +65,8 @@ func cost_of(kind: String) -> int:
 		return MINER_COST
 	if kind == HAULER:
 		return HAULER_COST
+	if kind == DRONE:
+		return DRONE_COST
 	return PATH_COST
 
 
@@ -74,6 +79,8 @@ func build_time(kind: String) -> float:
 		return MINER_TIME
 	if kind == HAULER:
 		return HAULER_TIME
+	if kind == DRONE:
+		return DRONE_TIME
 	return PATH_TIME
 
 
@@ -92,8 +99,8 @@ func job_kind(tile: Vector2i) -> String:
 func start_job(tile: Vector2i, kind: String) -> String:
 	if not has_works(tile):
 		return "Build the production bay first"
-	if kind != MINER and kind != HAULER:
-		return "The bay builds miners and haulers"
+	if kind != MINER and kind != HAULER and kind != DRONE:
+		return "The bay builds miners, haulers, and drones"
 	if _jobs.has(tile):
 		return "The bay is already building"
 	var cost := cost_of(kind)

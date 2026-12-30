@@ -239,7 +239,12 @@ func request_produce(kind: String) -> void:
 	if reason != "":
 		Game.show_toast(reason)
 		return
-	Game.show_toast("Bay is building a miner" if kind == "miner" else "Bay is building a hauler")
+	if kind == "hauler":
+		Game.show_toast("Bay is building a hauler")
+	elif kind == "drone":
+		Game.show_toast("Bay is building a drone")
+	else:
+		Game.show_toast("Bay is building a miner")
 
 
 func _cancel_build() -> void:
@@ -270,7 +275,7 @@ func _try_build(screen_pos: Vector2) -> void:
 				miner.order_build(tile)
 				builders += 1
 		if builders == 0:
-			Game.show_toast("Haulers only collect ore and crystals")
+			Game.show_toast("That unit only collects ore and crystals")
 	if build_kind == "light":
 		Game.show_toast("Light pod site marked")
 	elif build_kind == "works":
@@ -331,7 +336,7 @@ func _handle_command(screen_pos: Vector2) -> void:
 					miner.order_dig(tile)
 					diggers += 1
 			if diggers == 0:
-				Game.show_toast("Haulers only collect ore and crystals")
+				Game.show_toast("That unit only collects ore and crystals")
 			else:
 				Game.show_toast("Dig order")
 		return

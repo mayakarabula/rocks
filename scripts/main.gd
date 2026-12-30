@@ -172,6 +172,12 @@ func _build_world() -> void:
 	add_child(hauler)
 	hauler.setup(cave, store, board, _stand_spawn(stand, _level.miner_count))
 	miners.append(hauler)
+
+	var drone := Drone.new()
+	drone.name = "Drone"
+	add_child(drone)
+	drone.setup(cave, store, board, _stand_spawn(stand, _level.miner_count + 1))
+	miners.append(drone)
 	_stack_names()
 
 	landslide = Landslide.new()
@@ -220,7 +226,7 @@ func _assign_idle_miners() -> void:
 			continue
 		if miner.player_locked:
 			continue
-		if miner.state != Miner.State.IDLE:
+		if miner.state != Miner.State.IDLE and not miner.is_gathering():
 			continue
 		var job := board.claim_best_job(miner)
 		if not job.is_empty():
@@ -307,7 +313,7 @@ func _stack_names() -> void:
 	for i in miners.size():
 		var lift := 0
 		for j in i:
-			if miners[i].global_position.distance_to(miners[j].global_position) < 0.45:
+			if _flat_gap(miners[i].global_position, miners[j].global_position) < 0.45:
 				lift += 1
 		miners[i].set_name_lift(lift)
 
@@ -344,9 +350,13 @@ func _on_unit_ready(tile: Vector2i, kind: String) -> void:
 	var pos := cave.tile_to_world(exit)
 	if kind == BuildYard.HAULER:
 		_spawn_hauler(pos)
+		Game.show_toast("Hauler ready")
+	elif kind == BuildYard.DRONE:
+		_spawn_drone(pos)
+		Game.show_toast("Drone ready")
 	else:
 		_spawn_miner(pos)
-	Game.show_toast("Hauler ready" if kind == BuildYard.HAULER else "Miner ready")
+		Game.show_toast("Miner ready")
 
 
 func _spawn_miner(world_pos: Vector3) -> Miner:
@@ -366,7 +376,7 @@ func _spawn_miner(world_pos: Vector3) -> Miner:
 func _spawn_hauler(world_pos: Vector3) -> Hauler:
 	var count := 0
 	for miner in miners:
-		if miner is Hauler:
+		if miner is Hauler and not (miner is Drone):
 			count += 1
 	var unit := Hauler.new()
 	unit.name = "Hauler%d" % (count + 1)
@@ -382,13 +392,32 @@ func _spawn_hauler(world_pos: Vector3) -> Hauler:
 	return unit
 
 
+func _spawn_drone(world_pos: Vector3) -> Drone:
+	var count := 0
+	for miner in miners:
+		if miner is Drone:
+			count += 1
+	var unit := Drone.new()
+	unit.name = "Drone%d" % (count + 1)
+	add_child(unit)
+	unit.setup(cave, store, board, world_pos)
+	if count > 0:
+		unit.unit_name = "Drone %d" % (count + 1)
+		var label := unit.get_node_or_null("Name") as Label3D
+		if label:
+			label.text = unit.display_name()
+	miners.append(unit)
+	input_controller.miners = miners
+	return unit
+
+
 func _restart() -> void:
 	get_tree().reload_current_scene()
 
 
 func _run_launch_hooks() -> void:
 	var args := OS.get_cmdline_user_args()
-	if not args.is_empty() and not args.has("--smoke") and not args.has("--standshot") and not args.has("--standdemo"):
+	if not args.is_empty() and not args.has("--smoke") and not args.has("--standshot") and not args.has("--standdemo") and not args.has("--droneshot"):
 		crew_gathers = false
 	if args.has("--smoke"):
 		await _run_smoke()
@@ -430,6 +459,8 @@ func _run_launch_hooks() -> void:
 		await _shot_carry(_shot_path(args, "--carryshot", "/tmp/rocks_carry.png"))
 	elif args.has("--haulshot"):
 		await _shot_haul(_shot_path(args, "--haulshot", "/tmp/rocks_haul.png"))
+	elif args.has("--droneshot"):
+		await _shot_drone(_shot_path(args, "--droneshot", "/tmp/rocks_drone.png"))
 	elif args.has("--crystalshot"):
 		await _shot_crystal(_shot_path(args, "--crystalshot", "/tmp/rocks_crystal.png"))
 	elif args.has("--worksshot"):
@@ -644,9 +675,42 @@ func _shot_dig(path: String) -> void:
 
 func _hauler() -> Hauler:
 	for miner in miners:
-		if miner is Hauler:
+		if miner is Hauler and not (miner is Drone):
 			return miner
 	return null
+
+
+func _drone() -> Drone:
+	for miner in miners:
+		if miner is Drone:
+			return miner
+	return null
+
+
+func _shot_drone(path: String) -> void:
+	var drone := _drone()
+	var hold := stand_tile() + Vector2i(2, 1)
+	if cave.is_blocked(hold):
+		hold = cave.nearest_open(stand_tile())
+	for miner in miners:
+		miner.player_locked = true
+		if miner != drone:
+			miner.visible = false
+			miner.global_position = cave.base_center() + Vector3(-4.2, 0, 4.4)
+	if drone:
+		drone.global_position = cave.tile_to_world(hold)
+		drone.carrying = "crystal"
+		drone._show_carry()
+		drone.state = Miner.State.MOVE
+		drone.set_selected(true)
+		drone.look_at(drone.global_position + Vector3(0.2, 0, -1), Vector3.UP)
+		camera_rig.position = Vector3(drone.global_position.x, 0.0, drone.global_position.z)
+	camera_rig.distance = 4.2
+	camera_rig.pitch = deg_to_rad(-38.0)
+	camera_rig.yaw = deg_to_rad(38.0)
+	hud.visible = false
+	await get_tree().create_timer(0.25).timeout
+	await _capture_screenshot(path, 0.15)
 
 
 func _shot_works(path: String) -> void:
@@ -855,11 +919,11 @@ func _run_smoke() -> void:
 		return
 	var stand := cave.tile_to_world(stand_tile())
 	for miner in miners:
-		if miner.global_position.distance_to(stand) > 3.2:
+		if _flat_gap(miner.global_position, stand) > 3.2:
 			_smoke_fail("an idle robot left the stand area")
 			return
 	miners[0].global_position = stand + Vector3(4.4, 0, 0)
-	if not await _smoke_until(func(): return miners[0].global_position.distance_to(stand) < 2.6, 4.0):
+	if not await _smoke_until(func(): return _flat_gap(miners[0].global_position, stand) < 2.6, 4.0):
 		_smoke_fail("an idle robot did not walk back to the stand")
 		return
 	if not await _smoke_until(func(): return _crew_is_spaced(), 2.5):
@@ -884,6 +948,8 @@ func _run_smoke() -> void:
 	if not await _smoke_builds():
 		return
 	if not await _smoke_hauler():
+		return
+	if not await _smoke_drone():
 		return
 	if not await _smoke_works():
 		return
@@ -946,7 +1012,7 @@ func _smoke_works() -> bool:
 	if tile.x < 0 or cave.yard.commit_reason(BuildYard.WORKS, tile) != "Need %d ore" % BuildYard.WORKS_COST:
 		_smoke_fail("a production bay must cost ore")
 		return false
-	Game.add_ore(BuildYard.WORKS_COST + BuildYard.MINER_COST + BuildYard.HAULER_COST)
+	Game.add_ore(BuildYard.WORKS_COST + BuildYard.MINER_COST + BuildYard.HAULER_COST + BuildYard.DRONE_COST)
 	if not cave.yard.queue_site(BuildYard.WORKS, tile):
 		_smoke_fail("could not mark a production bay")
 		return false
@@ -979,8 +1045,17 @@ func _smoke_works() -> bool:
 	if not await _smoke_until(func(): return miners.size() > before + 1, BuildYard.HAULER_TIME + 2.0):
 		_smoke_fail("the bay did not produce a hauler")
 		return false
-	if not miners[miners.size() - 1] is Hauler:
+	if not (miners[miners.size() - 1] is Hauler) or miners[miners.size() - 1] is Drone:
 		_smoke_fail("the bay did not produce a hauler")
+		return false
+	if cave.yard.start_job(tile, BuildYard.DRONE) != "":
+		_smoke_fail("the bay refused a drone")
+		return false
+	if not await _smoke_until(func(): return miners.size() > before + 2, BuildYard.DRONE_TIME + 2.0):
+		_smoke_fail("the bay did not produce a drone")
+		return false
+	if not (miners[miners.size() - 1] is Drone):
+		_smoke_fail("the bay did not produce a drone")
 		return false
 	print("SMOKE_WORKS units=", miners.size())
 	return true
@@ -1041,6 +1116,70 @@ func _smoke_hauler() -> bool:
 	for miner in miners:
 		miner.player_locked = false
 	print("SMOKE_HAULER ore=", Game.ore)
+	return true
+
+
+func _smoke_drone() -> bool:
+	var drone := _drone()
+	if drone == null:
+		_smoke_fail("drone missing")
+		return false
+	if drone.global_position.y < 0.9:
+		_smoke_fail("the drone is not hovering")
+		return false
+	var start := cave.world_to_tile(cave.base_center())
+	var wall := _find_nearby_diggable(start)
+	if wall.x < 0:
+		_smoke_fail("no diggable wall for the drone check")
+		return false
+	drone.order_dig(wall)
+	if drone.state == Miner.State.DIG or drone.dig_target().x >= 0:
+		_smoke_fail("drone accepted a dig order")
+		return false
+	var path_tile := _smoke_open_tile(start, false)
+	Game.add_ore(BuildYard.PATH_COST)
+	if path_tile.x < 0 or not cave.yard.queue_site(BuildYard.PATH, path_tile):
+		_smoke_fail("could not mark a path for the drone check")
+		return false
+	drone.order_build(path_tile)
+	if drone.state == Miner.State.BUILD:
+		_smoke_fail("drone accepted a build order")
+		return false
+	cave.collapse_tile(path_tile)
+	if cave.yard.is_site(path_tile):
+		_smoke_fail("the drone build check left a path site behind")
+		return false
+	var drop := cave.nearest_open(start + Vector2i(-2, -1))
+	if drop.x < 0:
+		_smoke_fail("no floor for a drone pickup")
+		return false
+	for miner in miners:
+		miner.player_locked = true
+		if miner != drone:
+			miner.global_position = cave.base_center() + Vector3(2.6, 0, 2.4)
+	cave._spawn_pickup(drop, "crystal")
+	var pickup := cave.pickup_at(drop)
+	if pickup == null:
+		_smoke_fail("drone pickup did not spawn")
+		return false
+	var crystals_before := Game.crystals
+	drone.global_position = cave.tile_to_world(drop)
+	drone.order_collect(pickup)
+	var flown := false
+	for i in 600:
+		await get_tree().process_frame
+		if drone.global_position.y < 0.9:
+			_smoke_fail("the drone dropped to the floor while collecting")
+			return false
+		if Game.crystals > crystals_before:
+			flown = true
+			break
+	if not flown:
+		_smoke_fail("drone did not collect and deliver a crystal")
+		return false
+	for miner in miners:
+		miner.player_locked = false
+	print("SMOKE_DRONE crystals=", Game.crystals)
 	return true
 
 
@@ -1213,11 +1352,14 @@ func _find_nearby_diggable(origin: Vector2i) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+func _flat_gap(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
 func _crew_is_spaced() -> bool:
 	for i in miners.size():
 		for j in i:
-			var gap := miners[i].global_position.distance_to(miners[j].global_position)
-			if gap < 1.6:
+			if _flat_gap(miners[i].global_position, miners[j].global_position) < 1.6:
 				return false
 	return true
 
