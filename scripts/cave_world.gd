@@ -469,6 +469,16 @@ func _burst_debris(tile: Vector2i, kind: String) -> void:
 	particles.finished.connect(particles.queue_free)
 
 
+func pickup_at(tile: Vector2i) -> Pickup:
+	if _pickups_root == null:
+		return null
+	for child in _pickups_root.get_children():
+		var pickup := child as Pickup
+		if pickup != null and not pickup.collected and pickup.tile == tile:
+			return pickup
+	return null
+
+
 func _spawn_pickup(tile: Vector2i, kind: String) -> void:
 	var pickup := Pickup.new()
 	pickup.setup(kind, tile, tile_to_world(tile) + Vector3(0, 0.45, 0))

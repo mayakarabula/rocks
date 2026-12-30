@@ -163,6 +163,12 @@ func _build_world() -> void:
 		miner.setup(cave, store, board, cave.base_center() + offset, i)
 		miners.append(miner)
 
+	var hauler := Hauler.new()
+	hauler.name = "Hauler"
+	add_child(hauler)
+	hauler.setup(cave, store, board, cave.base_center() + Vector3(2.4, 0, 0.2))
+	miners.append(hauler)
+
 	landslide = Landslide.new()
 	landslide.name = "Landslide"
 	add_child(landslide)
@@ -284,6 +290,8 @@ func _run_launch_hooks() -> void:
 		await _shot_wear(_shot_path(args, "--wearlate", "/tmp/rocks_wearlate.png"), 0.12)
 	elif args.has("--carryshot"):
 		await _shot_carry(_shot_path(args, "--carryshot", "/tmp/rocks_carry.png"))
+	elif args.has("--haulshot"):
+		await _shot_haul(_shot_path(args, "--haulshot", "/tmp/rocks_haul.png"))
 	elif args.has("--lookat"):
 		# --lookat x,y,distance,pitch,yaw path
 		var idx := args.find("--lookat")
@@ -476,6 +484,38 @@ func _shot_dig(path: String) -> void:
 	await _capture_screenshot(path, 0.15)
 
 
+func _hauler() -> Hauler:
+	for miner in miners:
+		if miner is Hauler:
+			return miner
+	return null
+
+
+func _shot_haul(path: String) -> void:
+	var hauler := _hauler()
+	var hold := cave.world_to_tile(cave.base_center() + Vector3(2.2, 0, -1.4))
+	if cave.is_blocked(hold):
+		hold = cave.nearest_open(hold)
+	for miner in miners:
+		miner.player_locked = true
+		if miner != hauler:
+			miner.global_position = cave.base_center() + Vector3(-3.2, 0, 3.4)
+	if hauler:
+		hauler.global_position = cave.tile_to_world(hold)
+		hauler.carrying = "crystal"
+		hauler._show_carry()
+		hauler.state = Miner.State.MOVE
+		hauler.set_selected(true)
+		hauler.look_at(hauler.global_position + Vector3(-0.4, 0, -1), Vector3.UP)
+		camera_rig.position = hauler.global_position + Vector3(0.15, 0, 0.05)
+	camera_rig.distance = 3.6
+	camera_rig.pitch = deg_to_rad(-22.0)
+	camera_rig.yaw = deg_to_rad(148.0)
+	hud.visible = false
+	await get_tree().create_timer(0.25).timeout
+	await _capture_screenshot(path, 0.15)
+
+
 func _shot_carry(path: String) -> void:
 	var hold := cave.world_to_tile(cave.base_center() + Vector3(-2.4, 0, -1.6))
 	if cave.is_blocked(hold):
@@ -571,10 +611,25 @@ func _run_smoke() -> void:
 	if miners.size() < 2:
 		_smoke_fail("expected miners")
 		return
+	var suit := Color(0, 0, 0, 0)
+	for miner in miners:
+		var label := miner.get_node_or_null("Name") as Label3D
+		if label == null or label.text != miner.display_name():
+			_smoke_fail("a robot is missing its name")
+			return
+		if miner is Hauler:
+			continue
+		if suit.a == 0.0:
+			suit = miner._suit_color()
+		elif miner._suit_color() != suit:
+			_smoke_fail("humanoid miners do not share one suit colour")
+			return
 	if cave.level.width != 24 or cave.level.height != 24:
 		_smoke_fail("expected 24x24 cave")
 		return
 	if not await _smoke_builds():
+		return
+	if not await _smoke_hauler():
 		return
 	# Find a loose wall next to the start chamber and dig it.
 	var start := cave.world_to_tile(cave.base_center())
@@ -616,6 +671,64 @@ func _run_smoke() -> void:
 		return
 	print("SMOKE_OK dug=", wall, " crystals=", Game.crystals, " ore=", Game.ore)
 	get_tree().quit(0)
+
+
+func _smoke_hauler() -> bool:
+	var hauler := _hauler()
+	if hauler == null:
+		_smoke_fail("hauler missing")
+		return false
+	var start := cave.world_to_tile(cave.base_center())
+	var wall := _find_nearby_diggable(start)
+	if wall.x < 0:
+		_smoke_fail("no diggable wall for the hauler check")
+		return false
+	hauler.order_dig(wall)
+	if hauler.state == Miner.State.DIG or hauler.dig_target().x >= 0:
+		_smoke_fail("hauler accepted a dig order")
+		return false
+	var path_tile := _smoke_open_tile(start, false)
+	Game.add_ore(BuildYard.PATH_COST)
+	if path_tile.x < 0 or not cave.yard.queue_site(BuildYard.PATH, path_tile):
+		_smoke_fail("could not mark a path for the hauler check")
+		return false
+	hauler.order_build(path_tile)
+	if hauler.state == Miner.State.BUILD:
+		_smoke_fail("hauler accepted a build order")
+		return false
+	cave.collapse_tile(path_tile)
+	if cave.yard.is_site(path_tile):
+		_smoke_fail("the hauler build check left a path site behind")
+		return false
+	var drop := cave.nearest_open(start + Vector2i(2, -1))
+	if drop.x < 0:
+		_smoke_fail("no floor for a hauler pickup")
+		return false
+	for miner in miners:
+		miner.player_locked = true
+		if miner != hauler:
+			miner.global_position = cave.base_center() + Vector3(-2.4, 0, 2.2)
+	cave._spawn_pickup(drop, "ore")
+	var pickup := cave.pickup_at(drop)
+	if pickup == null:
+		_smoke_fail("hauler pickup did not spawn")
+		return false
+	var ore_before := Game.ore
+	hauler.global_position = cave.tile_to_world(drop)
+	hauler.order_collect(pickup)
+	var hauled := false
+	for i in 600:
+		await get_tree().process_frame
+		if Game.ore > ore_before:
+			hauled = true
+			break
+	if not hauled:
+		_smoke_fail("hauler did not collect and deliver ore")
+		return false
+	for miner in miners:
+		miner.player_locked = false
+	print("SMOKE_HAULER ore=", Game.ore)
+	return true
 
 
 func _smoke_builds() -> bool:

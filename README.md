@@ -2,7 +2,7 @@
 
 Working title for a modern spiritual successor to the 1999 cave-digging RTS Rock Raiders. Concept name: **Planet U, Deeper**.
 
-This repository is the first playable vertical slice: one hand-made 24×24 cave, three miners, a Tool Store, dig / collect jobs, and a crystal quota. The look is PS2-era cassette futurism: worn concrete, gunmetal, bone-white suits, and hazard orange, locked to the palette in `docs/art-direction.md`. Wall faces read as concrete, floors as darker gunmetal, and the roof as near-black. HUD panels use chunky bevels, hazard-stripe headers, and bundled JetBrains Mono. On a narrow phone screen the top bar wraps to compact counters, and job priority stays behind a **JOBS** toggle so the cave remains visible. Cave walls use the same grid structure as classic cave-digging RTS maps: full-height rock from floor to a shared roof, with corner slopes carved by neighbouring tiles.
+This repository is the first playable vertical slice: one hand-made 24×24 cave, three miners, one wheeled hauler, a Tool Store, dig / collect jobs, and a crystal quota. The look is PS2-era cassette futurism: worn concrete, gunmetal, bone-white suits, and hazard orange, locked to the palette in `docs/art-direction.md`. Wall faces read as concrete, floors as darker gunmetal, and the roof as near-black. HUD panels use chunky bevels, hazard-stripe headers, and bundled JetBrains Mono. On a narrow phone screen the top bar wraps to compact counters, and job priority stays behind a **JOBS** toggle so the cave remains visible. Cave walls use the same grid structure as classic cave-digging RTS maps: full-height rock from floor to a shared roof, with corner slopes carved by neighbouring tiles.
 
 The slice runs in the Godot editor and as a **single-threaded Web export** (Compatibility / WebGL 2), including phones.
 
@@ -56,10 +56,11 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Pan | WASD, arrow keys, middle-mouse drag, or screen-edge scroll |
 | Rotate | Q / E |
 | Zoom | Mouse wheel |
-| Select miner | Left-click |
+| Select miner or hauler | Left-click |
 | Box select | Left-drag |
 | Add/remove from selection | Shift + click |
 | Move | Right-click floor |
+| Collect | Right-click ore or a crystal |
 | Dig | Right-click a diggable wall |
 | Queue a dig | Right-click a wall with nobody selected |
 | Build | **LIGHT** or **PATH**, then click open floor. Right-click cancels |
@@ -67,6 +68,8 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Construction | A miner walks to the site and builds it. Unfinished paths do not speed movement |
 | Light pods | Must stand within 3 tiles of the Tool Store or a finished light pod |
 | Paths | Steel deck plates with an orange line across. Miners walk about 30% faster on a finished path |
+| Hauler | The wheeled box collects ore and crystals and carries them to the Tool Store. It does not dig or build |
+| Names | Each robot shows its name above it. Humanoid miners all wear the same light amber gear |
 
 ### Touch / phone
 
@@ -75,7 +78,7 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Pan | One-finger drag |
 | Zoom | Pinch |
 | Rotate | Two-finger twist, or **Rotate L / R** |
-| Select | Tap a miner |
+| Select | Tap a miner or the hauler |
 | Order | Select, then tap a wall or the floor |
 | Box select | **Box select**, or long-press then drag |
 | Build | **LIGHT** or **PATH**, then tap open floor. A miner constructs the site |
@@ -112,6 +115,8 @@ docs/art-direction.md  Palette hex values and rendering notes
 shaders/crt_grade.gdshader  Bayer dither, light banding, and scanline grade
 shaders/headlamp_beam.gdshader  Cheap additive headlamp cone with dithered falloff
   miner.gd             Units, path following, dig/carry
+  hauler.gd            Wheeled collector that only hauls ore and crystals
+  hauler_rig.gd        Boxy hauler body, wheels, headlights, and charge panel
   cave_terrain.gd      Chunked rock walls and floors
   cave_clutter.gd      Mining props, cables, work lights, loose stone
   build_yard.gd        Player-built light pods and paths
@@ -134,7 +139,7 @@ Glyphs: `.` floor, `#` loose, `H` hard, `S` solid, `O` ore, `C` crystal, `B` Too
 ## Next steps
 
 - Multi-level digging (ramps, caverns above and below)
-- Vehicles (small tunnelers, loaders, scanners)
+- More vehicles (tunnelers, scanners)
 - More buildings (power, support station, teleport pad)
 - Cave creatures and simple combat
 - Local co-op
