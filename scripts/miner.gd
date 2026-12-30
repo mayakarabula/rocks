@@ -9,6 +9,8 @@ var board: TaskBoard
 
 var selected: bool = false
 var player_locked: bool = false
+## A player move leaves the robot where it was sent. Other idle robots walk back to the stand.
+var holding_position: bool = false
 var carrying: String = ""
 var unit_name: String = ""
 var state: State = State.IDLE
@@ -103,8 +105,25 @@ func is_idle() -> bool:
 
 func order_move(tile: Vector2i) -> void:
 	_cancel_job()
+	holding_position = true
 	player_locked = true
 	_start_move_to_tile(tile, false)
+
+
+## Walk to the shared stand without taking a player lock, so a job can interrupt.
+func order_gather(tile: Vector2i) -> void:
+	if state != State.IDLE or player_locked or carrying != "" or holding_position:
+		return
+	var dest := cave.tile_to_world(tile)
+	if current_tile() == tile and Vector2(global_position.x - dest.x, global_position.z - dest.z).length() < 0.08:
+		global_position = Vector3(dest.x, 0.0, dest.z)
+		return
+	_start_move_to_tile(tile, false)
+
+
+func set_name_lift(steps: int) -> void:
+	if _name_label:
+		_name_label.position.y = _name_height() + float(steps) * 0.32
 
 
 func can_dig() -> bool:
@@ -145,6 +164,7 @@ func assign_job(job: Dictionary) -> void:
 	if job.is_empty():
 		return
 	player_locked = false
+	holding_position = false
 	if not accepts_job(str(job["kind"])):
 		return
 	if job["kind"] == "dig":
@@ -181,6 +201,7 @@ func _cancel_job() -> void:
 	_target_pickup = null
 	_dig_left = 0.0
 	state = State.IDLE
+	holding_position = false
 	if cave:
 		cave.clear_dig_progress(self)
 
@@ -247,6 +268,7 @@ func _start_move_to_tile(tile: Vector2i, keep_lock: bool) -> void:
 
 func _fail_order() -> void:
 	player_locked = false
+	holding_position = false
 	state = State.IDLE
 	board.release_claim(self)
 

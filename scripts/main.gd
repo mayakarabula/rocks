@@ -13,6 +13,8 @@ var miners: Array[Miner] = []
 var pickups_root: Node3D
 var _assign_timer: float = 0.0
 var _level: LevelData
+## Screenshot hooks pose the crew. Play and smoke let idle robots gather.
+var crew_gathers: bool = true
 
 
 func _ready() -> void:
@@ -157,20 +159,20 @@ func _build_world() -> void:
 	yard.unit_ready.connect(_on_unit_ready)
 	cave.yard = yard
 
-	var spawn_offsets := [Vector3(-1.4, 0, 1.6), Vector3(1.4, 0, 1.6), Vector3(0, 0, 2.6)]
+	var stand := cave.tile_to_world(stand_tile())
 	for i in _level.miner_count:
 		var miner := Miner.new()
 		miner.name = "Miner%d" % (i + 1)
 		add_child(miner)
-		var offset: Vector3 = spawn_offsets[i % spawn_offsets.size()]
-		miner.setup(cave, store, board, cave.base_center() + offset, i)
+		miner.setup(cave, store, board, stand, i)
 		miners.append(miner)
 
 	var hauler := Hauler.new()
 	hauler.name = "Hauler"
 	add_child(hauler)
-	hauler.setup(cave, store, board, cave.base_center() + Vector3(2.4, 0, 0.2))
+	hauler.setup(cave, store, board, stand)
 	miners.append(hauler)
+	_stack_names()
 
 	landslide = Landslide.new()
 	landslide.name = "Landslide"
@@ -206,6 +208,8 @@ func _process(delta: float) -> void:
 	if _assign_timer <= 0.0:
 		_assign_timer = 0.28
 		_assign_idle_miners()
+	_gather_idle_robots()
+	_stack_names()
 	_refresh_dig_markers()
 
 
@@ -220,6 +224,32 @@ func _assign_idle_miners() -> void:
 		var job := board.claim_best_job(miner)
 		if not job.is_empty():
 			miner.assign_job(job)
+
+
+## Open floor just in front of the Tool Store. Idle robots share this tile and overlap.
+func stand_tile() -> Vector2i:
+	var start := cave.world_to_tile(cave.base_center())
+	var front := start + Vector2i(0, 1)
+	if cave.level.in_bounds(front) and not cave.is_blocked(front):
+		return front
+	return cave.nearest_open(start)
+
+
+func _gather_idle_robots() -> void:
+	if not crew_gathers or Game.mission_won:
+		return
+	var stand := stand_tile()
+	for miner in miners:
+		miner.order_gather(stand)
+
+
+func _stack_names() -> void:
+	for i in miners.size():
+		var lift := 0
+		for j in i:
+			if miners[i].global_position.distance_to(miners[j].global_position) < 0.45:
+				lift += 1
+		miners[i].set_name_lift(lift)
 
 
 func _refresh_dig_markers() -> void:
@@ -298,6 +328,8 @@ func _restart() -> void:
 
 func _run_launch_hooks() -> void:
 	var args := OS.get_cmdline_user_args()
+	if not args.is_empty() and not args.has("--smoke"):
+		crew_gathers = false
 	if args.has("--smoke"):
 		await _run_smoke()
 	elif args.has("--demo"):
@@ -739,6 +771,19 @@ func _run_smoke() -> void:
 	if miners.size() < 2:
 		_smoke_fail("expected miners")
 		return
+	var stand := cave.tile_to_world(stand_tile())
+	for miner in miners:
+		if miner.global_position.distance_to(stand) > 0.08:
+			_smoke_fail("standing robots must overlap on the same spot")
+			return
+	miners[0].global_position = stand + Vector3(3.2, 0, 0)
+	if not await _smoke_until(func(): return miners[0].global_position.distance_to(stand) < 0.12, 4.0):
+		_smoke_fail("an idle robot did not walk back to the stand")
+		return
+	for miner in miners:
+		if miner.global_position.distance_to(stand) > 0.12:
+			_smoke_fail("idle robots did not stay overlapped on the stand")
+			return
 	var suit := Color(0, 0, 0, 0)
 	for miner in miners:
 		var label := miner.get_node_or_null("Name") as Label3D
