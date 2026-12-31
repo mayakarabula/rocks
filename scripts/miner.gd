@@ -9,7 +9,7 @@ var board: TaskBoard
 
 var selected: bool = false
 var player_locked: bool = false
-## A player move leaves the robot where it was sent. Other idle robots walk back to the stand.
+## A player move leaves the robot where it was sent. Empty robots stay put.
 var holding_position: bool = false
 var carrying: String = ""
 var unit_name: String = ""
@@ -24,6 +24,8 @@ var _dig_tile: Vector2i = Vector2i(-1, -1)
 var _dig_left: float = 0.0
 var _build_tile: Vector2i = Vector2i(-1, -1)
 var _target_pickup: Pickup = null
+## Held while sliding around a building, so the robot does not reverse every step.
+var _slide_sign: float = 0.0
 var _rig: Node
 var _name_label: Label3D
 var _variant: int = 0
@@ -191,7 +193,7 @@ func can_flock() -> bool:
 
 ## Room the body needs beside a building when parked.
 func body_radius() -> float:
-	return 0.35
+	return 0.92
 
 
 ## Slide away from nearby robots. Stay on open floor, sliding along a wall if needed.
@@ -201,16 +203,105 @@ func nudge_apart(step: Vector3) -> void:
 	var height := global_position.y
 	var next := global_position + Vector3(step.x, 0.0, step.z)
 	next.y = height
-	if not cave.is_blocked(cave.world_to_tile(next)):
+	if _can_stand(next):
 		global_position = next
+		keep_clear()
 		return
+	# The store edge can block the direct step. Step onto open floor before sliding along the wall.
+	var reach := maxf(step.length(), 0.2)
+	var away := Vector3.ZERO
+	if store != null:
+		away = Vector3(global_position.x - store.global_position.x, 0.0, global_position.z - store.global_position.z)
+	var open_step := Vector3(step.x, 0.0, step.z) + away
+	if open_step.length() > 0.001:
+		var outward := global_position + open_step.normalized() * reach
+		outward.y = height
+		if _can_stand(outward):
+			global_position = outward
+			keep_clear()
+			return
 	var slide_x := Vector3(global_position.x + step.x, height, global_position.z)
-	if not cave.is_blocked(cave.world_to_tile(slide_x)):
+	if _can_stand(slide_x):
 		global_position = slide_x
+		keep_clear()
 		return
 	var slide_z := Vector3(global_position.x, height, global_position.z + step.z)
-	if not cave.is_blocked(cave.world_to_tile(slide_z)):
+	if _can_stand(slide_z):
 		global_position = slide_z
+		keep_clear()
+		return
+	# Last resort: any clear direction that still opens a gap.
+	var dirs: Array[Vector3] = [
+		Vector3(step.x, 0.0, step.z),
+		Vector3(-step.z, 0.0, step.x),
+		Vector3(step.z, 0.0, -step.x),
+		away,
+		Vector3(step.x, 0.0, step.z) + away,
+	]
+	for dir in dirs:
+		if dir.length() < 0.001:
+			continue
+		var escape := global_position + dir.normalized() * reach
+		escape.y = height
+		if _can_stand(escape):
+			global_position = escape
+			keep_clear()
+			return
+
+
+## Step out of the Tool Store and finished buildings. Paths stay walkable.
+func keep_clear() -> void:
+	if cave == null or riding != null:
+		return
+	# A miner has to stand on a site while building it.
+	if state == State.BUILD:
+		return
+	var height := global_position.y
+	for _i in 8:
+		var push := cave.building_push(global_position, body_radius(), store)
+		if push.length() < 0.001:
+			return
+		var options: Array[Vector3] = [
+			Vector3(push.x, 0.0, push.z),
+			Vector3(push.length(), 0.0, 0.0),
+			Vector3(-push.length(), 0.0, 0.0),
+			Vector3(0.0, 0.0, push.length()),
+			Vector3(0.0, 0.0, -push.length()),
+			Vector3(push.length(), 0.0, push.length()),
+			Vector3(-push.length(), 0.0, push.length()),
+			Vector3(push.length(), 0.0, -push.length()),
+			Vector3(-push.length(), 0.0, -push.length()),
+		]
+		var moved := false
+		for option in options:
+			var next := global_position + option
+			next.y = height
+			if cave.is_blocked(cave.world_to_tile(next)):
+				continue
+			if _point_in_building(next):
+				continue
+			global_position = next
+			moved = true
+			break
+		if not moved:
+			# The first push can still land inside. Take it only when nothing else is open.
+			var fallback := global_position + Vector3(push.x, 0.0, push.z)
+			fallback.y = height
+			if not cave.is_blocked(cave.world_to_tile(fallback)):
+				global_position = fallback
+			return
+
+
+func _can_stand(world_pos: Vector3) -> bool:
+	if cave == null or cave.is_blocked(cave.world_to_tile(world_pos)):
+		return false
+	return state == State.BUILD or not _point_in_building(world_pos)
+
+
+func _point_in_building(world_pos: Vector3) -> bool:
+	if cave == null:
+		return false
+	return cave.building_push(world_pos, body_radius(), store).length() > 0.001
 
 
 func set_name_lift(steps: int) -> void:
@@ -338,18 +429,42 @@ func _begin_collect(pickup: Pickup) -> void:
 
 func _begin_return() -> void:
 	state = State.RETURN
-	var dest := cave.world_to_tile(store.global_position)
-	if cave.is_blocked(dest):
-		dest = cave.nearest_open(dest)
+	var dest := _drop_tile()
 	_start_move_to_tile(dest, player_locked)
 	state = State.RETURN
+
+
+## Nearest floor beside the Tool Store where this robot can stand and unload.
+func _drop_tile() -> Vector2i:
+	var origin := cave.world_to_tile(store.global_position)
+	var best := Vector2i(-1, -1)
+	var best_d := 1_000_000.0
+	for radius in range(1, 7):
+		for y in range(origin.y - radius, origin.y + radius + 1):
+			for x in range(origin.x - radius, origin.x + radius + 1):
+				var tile := Vector2i(x, y)
+				if not _stand_tile_clear(tile):
+					continue
+				var pos := cave.tile_to_world(tile)
+				if not store.is_in_drop_range(pos):
+					continue
+				var d := Vector2(pos.x - global_position.x, pos.z - global_position.z).length()
+				if d < best_d:
+					best_d = d
+					best = tile
+		if best.x >= 0:
+			return best
+	return _clear_tile(origin)
 
 
 func _start_move_to_tile(tile: Vector2i, keep_lock: bool) -> void:
 	player_locked = keep_lock
 	if cave.is_blocked(tile):
-		tile = cave.nearest_open(tile)
-	var ids := cave.find_path(current_tile(), tile)
+		tile = cave.nearest_walkable(tile)
+	# Walk up to a building, not through it. A build order still stands on its site.
+	if state != State.BUILD and (cave.walk_blocked(tile) or _point_in_building(cave.tile_to_world(tile))):
+		tile = _clear_tile(tile)
+	var ids := cave.find_path(current_tile(), tile, state == State.BUILD)
 	_path.clear()
 	for id in ids:
 		_path.append(cave.tile_to_world(id) + Vector3(0, 0, 0))
@@ -378,12 +493,18 @@ func _process(delta: float) -> void:
 	if _rig:
 		_rig.tick(delta, _pose_name(), _move_scale() if _is_walking() else 1.0)
 	if Game.mission_won:
+		keep_clear()
 		return
 	if mount_target != null:
 		_tick_mount(delta)
+		keep_clear()
 		return
 	if _is_walking():
 		_follow_path(delta)
+		keep_clear()
+		# Unload as soon as the store is in reach, even if the path ends beside the wall.
+		if state == State.RETURN and carrying != "" and store.is_in_drop_range(global_position):
+			_tick_return()
 		return
 	match state:
 		State.DIG:
@@ -397,6 +518,7 @@ func _process(delta: float) -> void:
 		State.IDLE:
 			if carrying != "" and not player_locked:
 				_begin_return()
+	keep_clear()
 
 
 func _pose_name() -> String:
@@ -420,6 +542,14 @@ func _move_scale() -> float:
 
 
 func _follow_path(delta: float) -> void:
+	# Tile centres beside a building can sit inside the keep-out. Skip those points.
+	if state != State.BUILD and _point_in_building(_path[0]):
+		if _path.size() > 1:
+			_path.remove_at(0)
+			return
+		_path.clear()
+		_arrive()
+		return
 	var target: Vector3 = _path[0]
 	var pos := global_position
 	var flat := Vector3(target.x, pos.y, target.z)
@@ -427,6 +557,11 @@ func _follow_path(delta: float) -> void:
 	offset.y = 0
 	var dist := offset.length()
 	if dist < 0.12:
+		if state != State.BUILD and _point_in_building(flat):
+			_path.remove_at(0)
+			if _path.is_empty():
+				_arrive()
+			return
 		global_position = Vector3(target.x, 0.0, target.z)
 		_path.remove_at(0)
 		if _path.is_empty():
@@ -434,9 +569,44 @@ func _follow_path(delta: float) -> void:
 		return
 	var step := minf(_speed * _move_scale() * delta, dist)
 	var dir := offset.normalized()
-	global_position += dir * step
+	_step_clear(dir, step)
+	keep_clear()
 	if dir.length() > 0.01:
 		look_at(global_position + dir, Vector3.UP)
+
+
+## Walk toward the path, sliding around the Tool Store and finished buildings.
+func _step_clear(dir: Vector3, step: float) -> void:
+	var next := global_position + dir * step
+	next.y = global_position.y
+	if _can_stand(next) and (state == State.BUILD or not _point_in_building(next)):
+		_slide_sign = 0.0
+		global_position = next
+		return
+	var side := Vector3(-dir.z, 0.0, dir.x)
+	if _slide_sign == 0.0:
+		var goal := Vector3(_path[0].x, global_position.y, _path[0].z) if not _path.is_empty() else global_position
+		var best_d := INF
+		for sign in [1.0, -1.0]:
+			var probe: Vector3 = global_position + side * sign * step
+			probe.y = global_position.y
+			if not _can_stand(probe) or (state != State.BUILD and _point_in_building(probe)):
+				continue
+			var d := Vector2(probe.x - goal.x, probe.z - goal.z).length()
+			if d < best_d:
+				best_d = d
+				_slide_sign = sign
+		if _slide_sign == 0.0:
+			_slide_sign = 1.0
+	for attempt in 2:
+		var slide: Vector3 = global_position + side * _slide_sign * step
+		slide.y = global_position.y
+		var push := cave.building_push(slide, body_radius(), store)
+		slide += Vector3(push.x, 0.0, push.z)
+		if _can_stand(slide) and (state == State.BUILD or not _point_in_building(slide)):
+			global_position = slide
+			return
+		_slide_sign = -_slide_sign
 
 
 func _tick_mount(delta: float) -> void:
@@ -461,7 +631,7 @@ func _tick_mount(delta: float) -> void:
 			var step := minf(_speed * delta, flat.length())
 			var next := global_position + flat.normalized() * step
 			next.y = 0.0
-			if cave == null or not cave.is_blocked(cave.world_to_tile(next)):
+			if _can_stand(next):
 				global_position = next
 			look_at(Vector3(dest.x, global_position.y, dest.z), Vector3.UP)
 			return
@@ -560,7 +730,7 @@ func _tick_collect() -> void:
 		player_locked = false
 		return
 	var dist := Vector2(global_position.x - _target_pickup.global_position.x, global_position.z - _target_pickup.global_position.z).length()
-	if dist > 0.85:
+	if dist > _collect_reach():
 		_begin_collect(_target_pickup)
 		return
 	carrying = _target_pickup.kind
@@ -586,6 +756,36 @@ func _tick_return() -> void:
 		player_locked = false
 		return
 	_begin_return()
+
+
+func _clear_tile(tile: Vector2i) -> Vector2i:
+	if _stand_tile_clear(tile):
+		return tile
+	var best := Vector2i(-1, -1)
+	var best_d := 1_000_000
+	for y in cave.level.height:
+		for x in cave.level.width:
+			var candidate := Vector2i(x, y)
+			if not _stand_tile_clear(candidate):
+				continue
+			var d := absi(candidate.x - tile.x) + absi(candidate.y - tile.y)
+			if d < best_d:
+				best_d = d
+				best = candidate
+	return best if best.x >= 0 else cave.nearest_walkable(tile)
+
+
+func _stand_tile_clear(tile: Vector2i) -> bool:
+	if cave.walk_blocked(tile):
+		return false
+	return not _point_in_building(cave.tile_to_world(tile))
+
+
+## A pickup beside a building can sit on floor the robot has to stop short of.
+func _collect_reach() -> float:
+	if _target_pickup != null and cave != null and cave.walk_blocked(_target_pickup.tile):
+		return 2.45
+	return 0.85
 
 
 func _show_carry() -> void:

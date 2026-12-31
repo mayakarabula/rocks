@@ -42,7 +42,7 @@ Miners stay small against the cave. They are humanoid robots built to a human cr
 - Head: cast skull with a dark optics bay, two mismatched orange lenses, and a jaw grille, under a scuffed hard hat with a painted ridge, headlamp, and rear blinker.
 - Human kit on top: harness, leather tool belt and pouches, and a tall pack with a power cell and coolant bottle.
 - Miners must stand out from the cave at default zoom. Every humanoid wears the same lightened AMBER plates, helmet, and pack, because helmet and pack are most of what the camera sees. Frame, feet, and hands stay gunmetal or gray.
-- Each robot carries its name above it in the HUD face, bone white, and orange while that robot is selected. Idle robots gather in front of the Tool Store and keep a flock distance, so bodies and names stay separate.
+- Each robot carries its name above it in the HUD face, bone white, and orange while that robot is selected. Idle robots stay where they finished and keep a flock distance, so bodies and names stay separate. They stand clear of the Tool Store and finished buildings.
 - A key light on its own render layer (`MinerRig.KEY_LIGHT_LAYER`) lights miners only. Miner grime is less than half of what clutter gets.
 - Grit comes from two cheap layers: grime baked into vertex colours, heavier towards the shins, and one shared texture of soot, rust blooms, and scratches. Matte, no specular, no outlines.
 - Boots and hands are placed with two-bone IK. Boots stay planted at walking speed, and both hands hold the drill or the carried crystal. If `Miner._speed` changes, retune `STRIDE` and `STANCE` in `scripts/miner_rig.gd`.
@@ -88,7 +88,7 @@ A wedge-nosed buggy, stencilled Q4, a little longer than the hauler:
 - An orange tank, a ribbed seat, and handlebars with a small dash CRT that faces the driver.
 - A roll bar and a hauler bed at the back, with a hazard tailgate and a pennant. The bed holds one collected lump.
 - A mounted miner sits astride the seat, boots on the running boards and both hands on the grips.
-- The quad stays parked until a miner mounts it. It does not dig or build.
+- The quad stays parked until a miner mounts it. A mounted quad collects ore and crystals on its own. It does not dig or build.
 
 ## Cave
 

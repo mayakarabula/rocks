@@ -99,6 +99,49 @@ func has_works(tile: Vector2i) -> bool:
 	return str(_built.get(tile, "")) == WORKS
 
 
+func has_light(tile: Vector2i) -> bool:
+	return str(_built.get(tile, "")) == LIGHT
+
+
+## Finished buildings that robots must walk around. Paths stay open floor.
+func holds_building(tile: Vector2i) -> bool:
+	var kind := str(_built.get(tile, ""))
+	return kind == LIGHT or kind == WORKS
+
+
+## Shortest flat step that takes a robot clear of a finished light or bay.
+func push_clear(world_pos: Vector3, radius: float) -> Vector3:
+	if cave == null:
+		return Vector3.ZERO
+	var push := Vector3.ZERO
+	for tile in _built:
+		var kind := str(_built[tile])
+		if kind != LIGHT and kind != WORKS:
+			continue
+		var center := cave.tile_to_world(tile)
+		if kind == LIGHT:
+			var offset := Vector2(world_pos.x - center.x, world_pos.z - center.z)
+			var need := 0.48 + radius + ToolStore.CLEARANCE
+			var dist := offset.length()
+			if dist < need:
+				var dir := offset / dist if dist > 0.001 else Vector2(1, 0)
+				push += Vector3(dir.x, 0, dir.y) * (need - dist)
+		else:
+			push += _box_push(world_pos, center, Vector2(1.24, 1.24), radius + ToolStore.CLEARANCE)
+	return push
+
+
+func _box_push(world_pos: Vector3, center: Vector3, half: Vector2, radius: float) -> Vector3:
+	var x := world_pos.x - center.x
+	var z := world_pos.z - center.z
+	var over := half + Vector2.ONE * radius - Vector2(absf(x), absf(z))
+	if over.x <= 0.0 or over.y <= 0.0:
+		return Vector3.ZERO
+	if over.x < over.y:
+		return Vector3(over.x if x >= 0.0 else -over.x, 0, 0)
+	return Vector3(0, 0, over.y if z >= 0.0 else -over.y)
+
+
 func job_kind(tile: Vector2i) -> String:
 	return str(_jobs[tile]["kind"]) if _jobs.has(tile) else ""
 
@@ -209,6 +252,8 @@ func finish(tile: Vector2i) -> bool:
 		_nodes.erase(tile)
 	_built[tile] = kind
 	_spawn(kind, tile)
+	if cave != null and (kind == LIGHT or kind == WORKS):
+		cave.refresh_walk_blocks()
 	return true
 
 
@@ -231,6 +276,8 @@ func place(kind: String, tile: Vector2i) -> bool:
 		return false
 	_built[tile] = kind
 	_spawn(kind, tile)
+	if cave != null and (kind == LIGHT or kind == WORKS):
+		cave.refresh_walk_blocks()
 	return true
 
 
