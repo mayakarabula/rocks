@@ -25,6 +25,8 @@ const DIG_TIMES := {
 
 const ROOF_Y := 2.55
 const RUBBLE_Y := 1.05
+## Widest robot body. A path tile has to be one every robot can stand on.
+const WALK_RADIUS := 1.32
 
 var level: LevelData
 var astar := AStarGrid2D.new()
@@ -82,7 +84,7 @@ func _build_pathfinding() -> void:
 	for y in level.height:
 		for x in level.width:
 			var tile := Vector2i(x, y)
-			astar.set_point_solid(tile, is_blocked(tile))
+			astar.set_point_solid(tile, walk_blocked(tile))
 
 
 func _rebuild_seam_details() -> void:
@@ -269,6 +271,60 @@ func is_blocked(tile: Vector2i) -> bool:
 	return level.glyph(tile) != "."
 
 
+## Walls, plus floor a robot cannot stand on beside the Tool Store or a finished building.
+func walk_blocked(tile: Vector2i) -> bool:
+	if is_blocked(tile):
+		return true
+	if level == null:
+		return true
+	return building_push(tile_to_world(tile), WALK_RADIUS, null).length() > 0.001
+
+
+## Mark building tiles solid after the Tool Store or a yard building appears.
+func refresh_walk_blocks() -> void:
+	if level == null:
+		return
+	for y in level.height:
+		for x in level.width:
+			var tile := Vector2i(x, y)
+			astar.set_point_solid(tile, walk_blocked(tile))
+
+
+## Tiles covered by the Tool Store pad, plus any finished light or production bay.
+func holds_building(tile: Vector2i) -> bool:
+	var pos := tile_to_world(tile)
+	var center := base_center()
+	if absf(pos.x - center.x) < ToolStore.FOOTPRINT.x and absf(pos.z - center.z) < ToolStore.FOOTPRINT.y:
+		return true
+	return yard != null and yard.holds_building(tile)
+
+
+## Flat push that moves a robot out of the Tool Store and finished buildings.
+func building_push(world_pos: Vector3, radius: float, store: ToolStore) -> Vector3:
+	var push := Vector3.ZERO
+	if store != null:
+		push += store.push_clear(world_pos, radius)
+	else:
+		push += _store_push(world_pos, radius)
+	if yard != null:
+		push += yard.push_clear(world_pos, radius)
+	return push
+
+
+## Same keep-out as the Tool Store, used before the store node is passed in.
+func _store_push(world_pos: Vector3, radius: float) -> Vector3:
+	var center := base_center()
+	var x := world_pos.x - center.x
+	var z := world_pos.z - center.z
+	var half := ToolStore.FOOTPRINT + Vector2.ONE * (radius + ToolStore.CLEARANCE)
+	var over := half - Vector2(absf(x), absf(z))
+	if over.x <= 0.0 or over.y <= 0.0:
+		return Vector3.ZERO
+	if over.x < over.y:
+		return Vector3(over.x if x >= 0.0 else -over.x, 0, 0)
+	return Vector3(0, 0, over.y if z >= 0.0 else -over.y)
+
+
 func is_diggable(tile: Vector2i) -> bool:
 	if not level.in_bounds(tile):
 		return false
@@ -329,21 +385,48 @@ func base_center() -> Vector3:
 	return _base_center
 
 
-func find_path(from_tile: Vector2i, to_tile: Vector2i) -> Array[Vector2i]:
+func find_path(from_tile: Vector2i, to_tile: Vector2i, reach_site: bool = false) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	if not level.in_bounds(from_tile) or not level.in_bounds(to_tile):
 		return result
-	if is_blocked(to_tile):
+	var site_goal := reach_site and yard != null and yard.is_site(to_tile) and not is_blocked(to_tile)
+	if walk_blocked(to_tile) and not site_goal:
 		return result
 	var start := from_tile
-	if is_blocked(start):
-		start = nearest_open(from_tile)
+	var opened_goal := false
+	if walk_blocked(start):
+		# The Tool Store keep-out can surround its own tile. Path from the nearest open floor.
+		start = nearest_walkable(from_tile)
 		if start.x < 0:
 			return result
+	if site_goal and walk_blocked(to_tile):
+		# A builder still has to reach an unfinished site beside a building.
+		astar.set_point_solid(to_tile, false)
+		opened_goal = true
 	var ids: Array[Vector2i] = astar.get_id_path(start, to_tile)
+	if opened_goal:
+		astar.set_point_solid(to_tile, true)
 	for id in ids:
 		result.append(id)
 	return result
+
+
+## Nearest floor tile a robot can stand on, outside walls and finished buildings.
+func nearest_walkable(tile: Vector2i) -> Vector2i:
+	if level.in_bounds(tile) and not walk_blocked(tile):
+		return tile
+	var best := Vector2i(-1, -1)
+	var best_d := 1_000_000
+	for y in level.height:
+		for x in level.width:
+			var candidate := Vector2i(x, y)
+			if walk_blocked(candidate):
+				continue
+			var d := absi(candidate.x - tile.x) + absi(candidate.y - tile.y)
+			if d < best_d:
+				best_d = d
+				best = candidate
+	return best
 
 
 func nearest_open(tile: Vector2i) -> Vector2i:
@@ -396,7 +479,7 @@ func dig_tile(tile: Vector2i) -> void:
 	var previous := level.glyph(tile)
 	var kind := wall_kind(tile)
 	level.set_glyph(tile, ".")
-	astar.set_point_solid(tile, false)
+	astar.set_point_solid(tile, walk_blocked(tile))
 	_refresh_explored()
 	terrain.clear_wear(tile)
 	_wear_shown.erase(tile)

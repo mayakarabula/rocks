@@ -25,7 +25,7 @@ func display_name() -> String:
 
 
 func body_radius() -> float:
-	return 0.55
+	return 0.90
 
 
 func _name_height() -> float:
@@ -62,6 +62,13 @@ func _start_move_to_tile(tile: Vector2i, keep_lock: bool) -> void:
 
 
 func _follow_path(delta: float) -> void:
+	if _point_in_building(_path[0]):
+		if _path.size() > 1:
+			_path.remove_at(0)
+			return
+		_path.clear()
+		_arrive()
+		return
 	var target: Vector3 = _path[0]
 	var pos := global_position
 	var offset := Vector3(target.x - pos.x, 0.0, target.z - pos.z)
@@ -74,7 +81,9 @@ func _follow_path(delta: float) -> void:
 		return
 	var step := minf(_speed * _move_scale() * delta, dist)
 	var dir := offset.normalized()
-	global_position += dir * step
+	_step_clear(dir, step)
+	global_position.y = HOVER
+	keep_clear()
 	global_position.y = HOVER
 	if dir.length() > 0.01:
 		look_at(global_position + dir, Vector3.UP)
@@ -92,6 +101,6 @@ func _line_open(from_tile: Vector2i, to_tile: Vector2i) -> bool:
 	var steps := maxi(1, int(ceil(span / 0.35)))
 	for i in range(steps + 1):
 		var point := start.lerp(goal, float(i) / float(steps))
-		if cave.is_blocked(cave.world_to_tile(point)):
+		if cave.walk_blocked(cave.world_to_tile(point)):
 			return false
 	return true

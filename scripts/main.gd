@@ -13,7 +13,7 @@ var miners: Array[Miner] = []
 var pickups_root: Node3D
 var _assign_timer: float = 0.0
 var _level: LevelData
-## Screenshot hooks pose the crew. Play and smoke let idle robots gather.
+## Screenshot hooks pose the crew. Play and smoke keep idle robots spaced.
 var crew_gathers: bool = true
 
 
@@ -158,6 +158,7 @@ func _build_world() -> void:
 	yard.setup(cave, _level.base_tiles)
 	yard.unit_ready.connect(_on_unit_ready)
 	cave.yard = yard
+	cave.refresh_walk_blocks()
 
 	var stand := stand_tile()
 	for i in _level.miner_count:
@@ -184,6 +185,8 @@ func _build_world() -> void:
 	add_child(quad)
 	quad.setup(cave, store, board, _stand_spawn(stand, _level.miner_count + 2))
 	miners.append(quad)
+	for unit in miners:
+		unit.keep_clear()
 	_stack_names()
 
 	landslide = Landslide.new()
@@ -239,13 +242,14 @@ func _assign_idle_miners() -> void:
 			miner.assign_job(job)
 
 
-## Open floor just in front of the Tool Store. Idle robots gather nearby and keep their distance.
+## Open floor just in front of the Tool Store. The starting crew stands nearby and keeps its distance.
 func stand_tile() -> Vector2i:
 	var start := cave.world_to_tile(cave.base_center())
-	var front := start + Vector2i(0, 1)
-	if cave.level.in_bounds(front) and not cave.is_blocked(front):
-		return front
-	return cave.nearest_open(start)
+	for step in range(1, 6):
+		var tile := start + Vector2i(0, step)
+		if cave.level.in_bounds(tile) and not cave.walk_blocked(tile):
+			return tile
+	return cave.nearest_walkable(start)
 
 
 ## Spread the starting crew around the stand so they do not begin overlapped.
@@ -261,7 +265,7 @@ func _stand_spawn(stand: Vector2i, index: int) -> Vector3:
 	var origin := cave.tile_to_world(stand)
 	var offset: Vector3 = offsets[index % offsets.size()]
 	var pos := origin + offset
-	if cave.is_blocked(cave.world_to_tile(pos)):
+	if cave.walk_blocked(cave.world_to_tile(pos)):
 		return origin
 	return pos
 
@@ -269,32 +273,32 @@ func _stand_spawn(stand: Vector2i, index: int) -> Vector3:
 func _gather_idle_robots() -> void:
 	if not crew_gathers or Game.mission_won:
 		return
-	var stand := stand_tile()
+	# Only a robot carrying ore or a crystal walks back to the Tool Store.
 	for miner in miners:
-		miner.order_gather(stand)
+		if miner.carrying != "" and miner.riding == null and not miner.player_locked:
+			if miner.state == Miner.State.IDLE:
+				miner._begin_return()
 
 
-## Keep robots apart. Idle robots that are already near the stand also drift back toward it.
+## Keep robots apart, and keep them out of the Tool Store and finished buildings.
 func _flock_robots(delta: float) -> void:
 	if not crew_gathers or Game.mission_won or miners.is_empty():
 		return
 	const GAP := 1.95
 	const PUSH := 3.8
-	const HOME := 0.7
 	# Speed follows the size of the push and tiny leftovers are ignored, so
 	# opposing pushes balance out and a parked robot stands still.
 	const GAIN := 4.0
-	const REST := 0.08
-	var stand := cave.tile_to_world(stand_tile())
+	const REST := 0.18
 	var pushes: Array[Vector3] = []
 	pushes.resize(miners.size())
 	for i in miners.size():
 		pushes[i] = Vector3.ZERO
 		var miner := miners[i]
-		if not miner.can_flock():
+		if miner.riding != null:
 			continue
 		for j in miners.size():
-			if i == j:
+			if i == j or miners[j].riding != null:
 				continue
 			var offset := miner.global_position - miners[j].global_position
 			offset.y = 0.0
@@ -303,21 +307,19 @@ func _flock_robots(delta: float) -> void:
 				var angle := float(i + 1) * 2.2 + float(j) * 0.7
 				offset = Vector3(cos(angle), 0.0, sin(angle))
 				dist = 0.001
-			if dist < GAP:
+			if dist < GAP and miner.can_flock():
 				pushes[i] += offset / dist * (GAP - dist)
-		pushes[i] += store.push_clear(miner.global_position, miner.body_radius()) * 3.0
-		if miner.is_idle() and not miner.holding_position and not miner.player_locked:
-			var home := stand - miner.global_position
-			home.y = 0.0
-			var home_dist := home.length()
-			# Pull only from the edge of the stand, so cohesion does not collapse the flock.
-			if home_dist > 2.15 and home_dist < 5.0:
-				pushes[i] += home / home_dist * minf(home_dist - 2.15, 1.0) * HOME
+		# A builder has to stay on the site, even when that site is the Tool Store tile.
+		if miner.state != Miner.State.BUILD:
+			pushes[i] += cave.building_push(miner.global_position, miner.body_radius(), store) * 3.0
 	for i in miners.size():
 		var push: Vector3 = pushes[i]
 		if push.length() < REST:
 			continue
+		if miners[i].riding != null:
+			continue
 		miners[i].nudge_apart((push * GAIN).limit_length(PUSH) * delta)
+		miners[i].keep_clear()
 
 
 func _stack_names() -> void:
@@ -518,6 +520,7 @@ func _run_launch_hooks() -> void:
 		camera_rig.pitch = deg_to_rad(v[3])
 		camera_rig.yaw = deg_to_rad(v[4])
 		hud.visible = false
+		await get_tree().create_timer(2.0).timeout
 		await _capture_screenshot(str(args[idx + 2]))
 	elif args.has("--workshot"):
 		await _shot_work(_shot_path(args, "--workshot", "/tmp/rocks_work.png"))
@@ -845,7 +848,9 @@ func _smoke_quad() -> bool:
 	for i in 600:
 		await get_tree().process_frame
 		quad.seat_driver()
-		if quad.current_tile() == goal and quad.global_position.distance_to(before) > 0.8:
+		var goal_pos := cave.tile_to_world(goal)
+		var clear := cave.building_push(quad.global_position, quad.body_radius(), store).length() <= 0.15
+		if clear and quad.global_position.distance_to(before) > 0.8 and _flat_gap(quad.global_position, goal_pos) < 4.0:
 			drove = true
 			break
 	if not drove:
@@ -854,13 +859,15 @@ func _smoke_quad() -> bool:
 	var drop := cave.nearest_open(goal + Vector2i(1, 0))
 	if drop.x < 0:
 		drop = goal
+	if cave.holds_building(drop):
+		drop = cave.nearest_open(drop + Vector2i(1, 0))
 	cave._spawn_pickup(drop, "crystal")
 	var pickup := cave.pickup_at(drop)
 	if pickup == null:
 		_smoke_fail("quad pickup did not spawn")
 		return false
 	var crystals_before := Game.crystals
-	quad.order_collect(pickup)
+	# A mounted quad should collect without a direct order.
 	var hauled := false
 	for i in 700:
 		await get_tree().process_frame
@@ -868,7 +875,7 @@ func _smoke_quad() -> bool:
 			hauled = true
 			break
 	if not hauled:
-		_smoke_fail("quad did not collect and deliver a crystal")
+		_smoke_fail("mounted quad did not collect and deliver a crystal on its own")
 		return false
 	var rider := quad.dismount()
 	if rider != driver or quad.driver != null or driver.riding != null:
@@ -1085,10 +1092,6 @@ func _run_smoke() -> void:
 		_smoke_fail("idle robots overlapped instead of keeping their distance")
 		return
 	var stand := cave.tile_to_world(stand_tile())
-	for miner in miners:
-		if _flat_gap(miner.global_position, stand) > 3.2:
-			_smoke_fail("an idle robot left the stand area")
-			return
 	if not await _smoke_until(func(): return _crew_clears_store(), 2.5):
 		_smoke_fail("an idle robot parked inside the Tool Store")
 		return
@@ -1096,13 +1099,26 @@ func _run_smoke() -> void:
 	if await _smoke_most_walked(1.0) > 0.2:
 		_smoke_fail("an idle robot keeps shuffling at the stand")
 		return
-	miners[0].global_position = stand + Vector3(4.4, 0, 0)
-	if not await _smoke_until(func(): return _flat_gap(miners[0].global_position, stand) < 2.6, 4.0):
-		_smoke_fail("an idle robot did not walk back to the stand")
+	var away := stand + Vector3(4.4, 0, 0)
+	miners[0].global_position = away
+	await get_tree().create_timer(2.0).timeout
+	if miners[0].carrying == "" and _flat_gap(miners[0].global_position, away) > 0.8:
+		_smoke_fail("an empty idle robot walked back to the stand")
 		return
 	if not await _smoke_until(func(): return _crew_is_spaced(), 2.5):
 		_smoke_fail("idle robots did not keep their distance after gathering")
 		return
+	miners[0].global_position = store.global_position
+	await get_tree().create_timer(0.6).timeout
+	if not _crew_clears_store():
+		_smoke_fail("a robot stayed inside the Tool Store")
+		return
+	miners[0].order_move(cave.world_to_tile(store.global_position))
+	if not await _smoke_until(func(): return miners[0].state == Miner.State.IDLE and _crew_clears_store(), 5.0):
+		_smoke_fail("a miner ordered onto the Tool Store walked into the building")
+		return
+	miners[0].holding_position = false
+	miners[0].player_locked = false
 	var suit := Color(0, 0, 0, 0)
 	for miner in miners:
 		var label := miner.get_node_or_null("Name") as Label3D
@@ -1551,7 +1567,9 @@ func _crew_is_spaced() -> bool:
 
 func _crew_clears_store() -> bool:
 	for miner in miners:
-		if miner.can_flock() and store.push_clear(miner.global_position, miner.body_radius()).length() > 0.15:
+		if miner.riding != null:
+			continue
+		if cave.building_push(miner.global_position, miner.body_radius(), store).length() > 0.15:
 			return false
 	return true
 

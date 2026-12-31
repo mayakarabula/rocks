@@ -72,9 +72,9 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Production bay | A dark open works. It costs 8 ore, stays off the Tool Store deck, and makes miners, haulers, drones, and quads one at a time |
 | Hauler | The six-wheeled truck collects ore and crystals and carries them to the Tool Store. It does not dig or build |
 | Drone | The small quadcopter flies above open floor, collects ore and crystals, and carries them to the Tool Store. Walls still block it. It does not dig or build |
-| Quad | A four-wheel car with a small rear hauler bed. Select a miner and right-click the quad to mount. The driven quad moves faster, collects ore and crystals into the bed, and carries them to the Tool Store. Right-click the driven quad to dismount. An empty quad stays parked. It does not dig or build |
+| Quad | A four-wheel car with a small rear hauler bed. Select a miner and right-click the quad to mount. The driven quad moves faster, collects nearby ore and crystals on its own, and carries them to the Tool Store. Right-click the driven quad to dismount. An empty quad stays parked. It does not dig or build |
 | Names | Each robot shows its name above it. Humanoid miners all wear the same light amber gear |
-| Standing | Idle robots gather in front of the Tool Store and keep a flock distance from each other. A move order leaves that robot where it was sent |
+| Standing | Idle robots stay where they finished and keep a flock distance from each other. They walk back to the Tool Store only while carrying ore or a crystal. Robots stay out of the Tool Store and finished buildings |
 
 ### Touch / phone
 

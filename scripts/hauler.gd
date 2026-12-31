@@ -20,7 +20,7 @@ func display_name() -> String:
 
 
 func body_radius() -> float:
-	return 0.80
+	return 1.28
 
 
 func _name_height() -> float:

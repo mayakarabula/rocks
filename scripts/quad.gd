@@ -34,6 +34,10 @@ func _build_visual() -> void:
 	_apply_selection_look()
 
 
+func body_radius() -> float:
+	return 1.32
+
+
 func can_dig() -> bool:
 	return false
 
@@ -42,8 +46,9 @@ func can_build() -> bool:
 	return false
 
 
-func accepts_job(_kind: String) -> bool:
-	return false
+func accepts_job(kind: String) -> bool:
+	# A mounted quad collects on its own, the same way the hauler does.
+	return driver != null and kind.begins_with("collect")
 
 
 func can_flock() -> bool:
@@ -72,7 +77,7 @@ func order_collect(pickup: Pickup) -> void:
 
 
 func order_gather(_tile: Vector2i, _arrive_radius: float = 2.4) -> void:
-	# An empty quad stays parked, and a driven quad only moves on a player order.
+	# An empty quad stays parked. A driven quad stays where it stopped unless it is carrying.
 	return
 
 
@@ -92,10 +97,11 @@ func dismount() -> Miner:
 	driver = null
 	var side := global_position + global_transform.basis.x * 1.35
 	side.y = 0.0
-	if cave != null and cave.is_blocked(cave.world_to_tile(side)):
-		var open := cave.nearest_open(current_tile())
+	if cave != null and (cave.walk_blocked(cave.world_to_tile(side)) or cave.building_push(side, miner.body_radius(), store).length() > 0.001):
+		var open := cave.nearest_walkable(current_tile())
 		side = cave.tile_to_world(open) if open.x >= 0 else global_position
 	miner.end_ride(side)
+	miner.keep_clear()
 	_path.clear()
 	state = State.IDLE
 	player_locked = false
