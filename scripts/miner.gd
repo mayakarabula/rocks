@@ -16,9 +16,9 @@ var unit_name: String = ""
 var state: State = State.IDLE
 
 var _path: Array[Vector3] = []
-## Set while this miner is driving a quad. The quad places the rider each frame.
-var riding: Quad = null
-var mount_target: Quad = null
+## Set while this miner is driving a quad or hover. The vehicle places the rider each frame.
+var riding = null
+var mount_target = null
 var _speed: float = 4.4
 var _dig_tile: Vector2i = Vector2i(-1, -1)
 var _dig_left: float = 0.0
@@ -122,20 +122,22 @@ func order_move(tile: Vector2i) -> void:
 	_start_move_to_tile(tile, false)
 
 
-## Walk to a quad and climb on when close enough. A hauler or drone cannot drive.
-func order_mount(quad: Quad) -> void:
-	if riding != null or quad == null or self is Hauler:
+## Walk to a quad or hover and climb on when close enough. A hauler or drone cannot drive.
+func order_mount(vehicle) -> void:
+	if riding != null or vehicle == null or self is Hauler:
+		return
+	if not vehicle.has_method("try_mount"):
 		return
 	_cancel_job()
-	mount_target = quad
+	mount_target = vehicle
 	holding_position = true
 	player_locked = true
-	_start_move_to_tile(quad.current_tile(), true)
+	_start_move_to_tile(vehicle.current_tile(), true)
 
 
-func begin_ride(quad: Quad) -> void:
+func begin_ride(vehicle) -> void:
 	_cancel_job()
-	riding = quad
+	riding = vehicle
 	mount_target = null
 	player_locked = true
 	holding_position = true
@@ -143,8 +145,10 @@ func begin_ride(quad: Quad) -> void:
 	_path.clear()
 	if _name_label:
 		_name_label.visible = false
-	# The seated pose is built on the quad's own seat points, so scales must match.
-	scale = quad.scale
+	# The seated pose is built on the vehicle's own seat points, so scales must match.
+	scale = vehicle.scale
+	if _rig and _rig.has_method("set_ride_points") and vehicle._rig:
+		_rig.set_ride_points(vehicle._rig.ride_seat(), vehicle._rig.ride_peg(), vehicle._rig.ride_grip())
 	set_selected(false)
 
 
@@ -276,9 +280,7 @@ func keep_clear() -> void:
 		for option in options:
 			var next := global_position + option
 			next.y = height
-			if cave.is_blocked(cave.world_to_tile(next)):
-				continue
-			if _point_in_building(next):
+			if not _can_stand(next):
 				continue
 			global_position = next
 			moved = true
@@ -287,13 +289,22 @@ func keep_clear() -> void:
 			# The first push can still land inside. Take it only when nothing else is open.
 			var fallback := global_position + Vector3(push.x, 0.0, push.z)
 			fallback.y = height
-			if not cave.is_blocked(cave.world_to_tile(fallback)):
+			if _can_stand(fallback):
 				global_position = fallback
 			return
 
 
+func can_fly() -> bool:
+	return false
+
+
 func _can_stand(world_pos: Vector3) -> bool:
-	if cave == null or cave.is_blocked(cave.world_to_tile(world_pos)):
+	if cave == null:
+		return false
+	var tile := cave.world_to_tile(world_pos)
+	if cave.is_blocked(tile):
+		return false
+	if not can_fly() and cave.is_water(tile):
 		return false
 	return state == State.BUILD or not _point_in_building(world_pos)
 
@@ -459,12 +470,12 @@ func _drop_tile() -> Vector2i:
 
 func _start_move_to_tile(tile: Vector2i, keep_lock: bool) -> void:
 	player_locked = keep_lock
-	if cave.is_blocked(tile):
-		tile = cave.nearest_walkable(tile)
+	if cave.is_blocked(tile) or (not can_fly() and cave.is_water(tile)):
+		tile = cave.nearest_flyable(tile) if can_fly() else cave.nearest_walkable(tile)
 	# Walk up to a building, not through it. A build order still stands on its site.
-	if state != State.BUILD and (cave.walk_blocked(tile) or _point_in_building(cave.tile_to_world(tile))):
+	if state != State.BUILD and (_tile_blocked(tile) or _point_in_building(cave.tile_to_world(tile))):
 		tile = _clear_tile(tile)
-	var ids := cave.find_path(current_tile(), tile, state == State.BUILD)
+	var ids := cave.find_path(current_tile(), tile, state == State.BUILD, can_fly())
 	_path.clear()
 	for id in ids:
 		_path.append(cave.tile_to_world(id) + Vector3(0, 0, 0))
@@ -620,12 +631,12 @@ func _tick_mount(delta: float) -> void:
 	var gap := Vector2(global_position.x - mount_target.global_position.x, global_position.z - mount_target.global_position.z).length()
 	# Idle robots keep about 1.95 apart, so the climb-on range has to reach past that.
 	if gap <= 2.4:
-		var quad := mount_target
+		var vehicle = mount_target
 		mount_target = null
-		quad.try_mount(self)
+		vehicle.try_mount(self)
 		return
 	if _path.is_empty():
-		var dest := mount_target.global_position
+		var dest: Vector3 = mount_target.global_position
 		var flat := Vector3(dest.x - global_position.x, 0.0, dest.z - global_position.z)
 		if current_tile() == mount_target.current_tile() and flat.length() > 0.05:
 			var step := minf(_speed * delta, flat.length())
@@ -772,18 +783,26 @@ func _clear_tile(tile: Vector2i) -> Vector2i:
 			if d < best_d:
 				best_d = d
 				best = candidate
-	return best if best.x >= 0 else cave.nearest_walkable(tile)
+	if best.x >= 0:
+		return best
+	return cave.nearest_flyable(tile) if can_fly() else cave.nearest_walkable(tile)
+
+
+func _tile_blocked(tile: Vector2i) -> bool:
+	if cave == null:
+		return true
+	return cave.fly_blocked(tile) if can_fly() else cave.walk_blocked(tile)
 
 
 func _stand_tile_clear(tile: Vector2i) -> bool:
-	if cave.walk_blocked(tile):
+	if _tile_blocked(tile):
 		return false
 	return not _point_in_building(cave.tile_to_world(tile))
 
 
 ## A pickup beside a building can sit on floor the robot has to stop short of.
 func _collect_reach() -> float:
-	if _target_pickup != null and cave != null and cave.walk_blocked(_target_pickup.tile):
+	if _target_pickup != null and cave != null and _tile_blocked(_target_pickup.tile):
 		return 2.45
 	return 0.85
 

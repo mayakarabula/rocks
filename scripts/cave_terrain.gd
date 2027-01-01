@@ -110,7 +110,9 @@ func _rebuild_chunk(chunk: Vector2i) -> void:
 		for x in range(chunk.x * CHUNK, mini((chunk.x + 1) * CHUNK, cave.level.width)):
 			var tile := Vector2i(x, y)
 			var before := _surface_sizes(surfaces)
-			if not cave.is_blocked(tile):
+			if cave.is_water(tile):
+				_emit_water(tile, _surface(surfaces, "water"))
+			elif not cave.is_blocked(tile):
 				_emit_floor(tile, _surface(surfaces, "base_floor" if cave.is_base_deck(tile) else "floor"))
 			elif cave.wall_kind(tile) == "rubble":
 				_emit_rubble(tile, _surface(surfaces, "rubble"))
@@ -274,6 +276,48 @@ func _emit_rubble(tile: Vector2i, surface: Surface) -> void:
 		for i in ROCK_CELLS:
 			var ends := _side_indices(s, i, n)
 			_skirt(surface, points[ends.x], points[ends.y], tints[ends.x], tints[ends.y])
+
+
+func _emit_water(tile: Vector2i, surface: Surface) -> void:
+	var size := cave.tile_size
+	var origin := Vector3(tile.x * size, FLOOR_Y - 0.03, tile.y * size)
+	var n := FLOOR_CELLS + 1
+	var points := PackedVector3Array()
+	var tints := PackedColorArray()
+	for iz in n:
+		for ix in n:
+			var p := origin + Vector3(ix, 0, iz) * (size / FLOOR_CELLS)
+			var ripple := _chip.get_noise_2d(p.x * 1.6, p.z * 1.6)
+			# Dark slate pool, clearly below the floor, with pale grit highlights. No cyan.
+			var shade := clampf(0.30 + ripple * 0.07 + _bulk.get_noise_2d(p.x, p.z) * 0.04, 0.22, 0.40)
+			if ripple > 0.42:
+				shade = minf(0.48, shade + 0.06)
+			# A pale rim on the shoreline, so the pool edge reads at a glance.
+			if _water_shore(tile, ix, iz):
+				shade = 0.80
+			points.append(p)
+			tints.append(Color(shade * 0.94, shade * 0.96, shade))
+	for iz in FLOOR_CELLS:
+		for ix in FLOOR_CELLS:
+			var a := iz * n + ix
+			_quad(surface, points[a], points[a + 1], points[a + n + 1], points[a + n],
+				tints[a], tints[a + 1], tints[a + n + 1], tints[a + n])
+
+
+func _water_shore(tile: Vector2i, ix: int, iz: int) -> bool:
+	if ix == 0 and _dry_floor(tile + Vector2i(-1, 0)):
+		return true
+	if ix == FLOOR_CELLS and _dry_floor(tile + Vector2i(1, 0)):
+		return true
+	if iz == 0 and _dry_floor(tile + Vector2i(0, -1)):
+		return true
+	if iz == FLOOR_CELLS and _dry_floor(tile + Vector2i(0, 1)):
+		return true
+	return false
+
+
+func _dry_floor(tile: Vector2i) -> bool:
+	return cave.level.in_bounds(tile) and not cave.is_blocked(tile) and not cave.is_water(tile)
 
 
 func _emit_floor(tile: Vector2i, surface: Surface) -> void:

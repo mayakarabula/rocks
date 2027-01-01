@@ -116,7 +116,7 @@ func _lay_track() -> void:
 	while cave.level.in_bounds(tile) and cave.is_base_deck(tile):
 		tile.x += 1
 	var last := NO_SUPPORT
-	while not cave.is_blocked(tile):
+	while not cave.is_blocked(tile) and not cave.is_water(tile):
 		_items.erase(tile)
 		_add(tile, "rails", Vector3.ZERO, 5, 0.0)
 		last = tile
@@ -130,7 +130,7 @@ func _corner_rank(tile: Vector2i) -> float:
 
 
 func _dress_tile(tile: Vector2i) -> void:
-	if cave.is_base_deck(tile):
+	if cave.is_base_deck(tile) or cave.is_water(tile):
 		return
 	var roll := _rand(tile, 3)
 	if _rock_sides(tile).is_empty():
@@ -147,6 +147,8 @@ func _dress_tile(tile: Vector2i) -> void:
 
 ## Cables and steel props go on the walls that face the default camera.
 func _hang_on_walls(tile: Vector2i) -> void:
+	if cave.is_water(tile):
+		return
 	for dir in [Vector2i(0, -1), Vector2i(-1, 0)]:
 		var wall: Vector2i = tile + dir
 		if not cave.is_blocked(wall) or cave.wall_kind(wall) in ["ore", "crystal"]:
@@ -254,7 +256,7 @@ func _rebuild_chunk(chunk: Vector2i) -> void:
 	for y in range(chunk.y * size, mini((chunk.y + 1) * size, cave.level.height)):
 		for x in range(chunk.x * size, mini((chunk.x + 1) * size, cave.level.width)):
 			var tile := Vector2i(x, y)
-			if cave.is_blocked(tile):
+			if cave.is_blocked(tile) or cave.is_water(tile):
 				continue
 			_scree(body, tile)
 			for item in _items.get(tile, []):

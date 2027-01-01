@@ -142,7 +142,7 @@ func claim_best_job(miner: Node3D) -> Dictionary:
 			var pickup = job["pickup"]
 			if pickup == null or not is_instance_valid(pickup) or pickup.collected:
 				continue
-		if not _reachable(from_tile, job):
+		if not _reachable(from_tile, job, miner):
 			continue
 		var rank := Game.priority_rank(job["kind"])
 		var dist := absi(from_tile.x - job["tile"].x) + absi(from_tile.y - job["tile"].y)
@@ -157,7 +157,7 @@ func claim_best_job(miner: Node3D) -> Dictionary:
 	return best
 
 
-func _reachable(from_tile: Vector2i, job: Dictionary) -> bool:
+func _reachable(from_tile: Vector2i, job: Dictionary, miner: Node3D) -> bool:
 	if job["kind"] == "dig":
 		return cave.is_reachable_stand(from_tile, job["tile"])
 	var tile: Vector2i = job["tile"]
@@ -165,7 +165,8 @@ func _reachable(from_tile: Vector2i, job: Dictionary) -> bool:
 		tile = cave.nearest_open(tile)
 	if tile.x < 0:
 		return false
-	return not cave.find_path(from_tile, tile).is_empty()
+	var flying: bool = miner.has_method("can_fly") and miner.can_fly()
+	return not cave.find_path(from_tile, tile, false, flying).is_empty()
 
 
 func _cleanup_stale() -> void:

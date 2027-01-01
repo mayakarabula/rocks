@@ -45,7 +45,7 @@ static func material_for(kind: String) -> StandardMaterial3D:
 				mat.emission_enabled = true
 				mat.emission = Palette.ORANGE_DIM
 				mat.emission_energy_multiplier = UNSTABLE_GLOW
-		"roof", "floor", "base_floor":
+		"roof", "floor", "base_floor", "water":
 			mat.albedo_texture = _texture_for(kind)
 			mat.uv1_triplanar = false
 			mat.uv1_scale = Vector3.ONE * 0.25
@@ -215,6 +215,12 @@ static func _ground_texel(kind: String, x: int, y: int, layers: Dictionary) -> C
 			return Palette.BLACK.lerp(Palette.SLATE, patch * 0.55 + grit * 0.10).darkened(crack * 0.3)
 		"base_floor":
 			return _deck_texel(x, y, patch, grit)
+		"water":
+			c = Palette.SLATE.lerp(Palette.GUNMETAL, 0.42 + patch * 0.28)
+			if grit > 0.82:
+				c = c.lerp(Palette.CONCRETE, 0.28)
+			elif grit < 0.12:
+				c = c.darkened(0.16)
 		_:
 			# Packed dust and gravel, kept quiet so miners stand out against it.
 			c = Palette.SLATE.lerp(Palette.GRAY, 0.30 + patch * 0.34).darkened(crack * 0.16)

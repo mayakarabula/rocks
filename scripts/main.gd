@@ -185,6 +185,12 @@ func _build_world() -> void:
 	add_child(quad)
 	quad.setup(cave, store, board, _stand_spawn(stand, _level.miner_count + 2))
 	miners.append(quad)
+
+	var hover := Hover.new()
+	hover.name = "Hover"
+	add_child(hover)
+	hover.setup(cave, store, board, _stand_spawn(stand, _level.miner_count + 3))
+	miners.append(hover)
 	for unit in miners:
 		unit.keep_clear()
 	_stack_names()
@@ -261,6 +267,7 @@ func _stand_spawn(stand: Vector2i, index: int) -> Vector3:
 		Vector3(2.6, 0.0, -1.3),
 		Vector3(-1.8, 0.0, 1.5),
 		Vector3(1.8, 0.0, 1.5),
+		Vector3(0.2, 0.0, -1.7),
 	]
 	var origin := cave.tile_to_world(stand)
 	var offset: Vector3 = offsets[index % offsets.size()]
@@ -307,7 +314,10 @@ func _flock_robots(delta: float) -> void:
 				var angle := float(i + 1) * 2.2 + float(j) * 0.7
 				offset = Vector3(cos(angle), 0.0, sin(angle))
 				dist = 0.001
-			if dist < GAP and miner.can_flock():
+			# Parked quads and hovers stay where they were left, but they still
+			# step apart when another body is inside them.
+			var parked := miner.state == Miner.State.IDLE and miner.riding == null and miner.has_method("try_mount")
+			if dist < GAP and (miner.can_flock() or parked):
 				pushes[i] += offset / dist * (GAP - dist)
 		# A builder has to stay on the site, even when that site is the Tool Store tile.
 		if miner.state != Miner.State.BUILD:
@@ -353,10 +363,12 @@ func _on_world_blocked(_tile: Vector2i) -> void:
 	for miner in miners:
 		if miner.riding != null:
 			continue
-		if cave.is_blocked(miner.current_tile()):
-			var safe := cave.nearest_open(miner.current_tile())
+		if cave.is_blocked(miner.current_tile()) or (not miner.can_fly() and cave.is_water(miner.current_tile())):
+			var safe := cave.nearest_flyable(miner.current_tile()) if miner.can_fly() else cave.nearest_walkable(miner.current_tile())
 			if safe.x >= 0:
-				miner.global_position = cave.tile_to_world(safe)
+				var stand := cave.tile_to_world(safe)
+				stand.y = miner.global_position.y
+				miner.global_position = stand
 		miner.notify_world_changed()
 
 
@@ -372,6 +384,9 @@ func _on_unit_ready(tile: Vector2i, kind: String) -> void:
 	elif kind == BuildYard.QUAD:
 		_spawn_quad(pos)
 		Game.show_toast("Quad ready")
+	elif kind == BuildYard.HOVER:
+		_spawn_hover(pos)
+		Game.show_toast("Hover ready")
 	else:
 		_spawn_miner(pos)
 		Game.show_toast("Miner ready")
@@ -380,7 +395,7 @@ func _on_unit_ready(tile: Vector2i, kind: String) -> void:
 func _spawn_miner(world_pos: Vector3) -> Miner:
 	var index := 0
 	for miner in miners:
-		if not (miner is Hauler) and not (miner is Quad):
+		if not (miner is Hauler) and not (miner is Quad) and not (miner is Hover):
 			index += 1
 	var unit := Miner.new()
 	unit.name = "Miner%d" % (index + 1)
@@ -448,6 +463,25 @@ func _spawn_quad(world_pos: Vector3) -> Quad:
 	return unit
 
 
+func _spawn_hover(world_pos: Vector3) -> Hover:
+	var count := 0
+	for miner in miners:
+		if miner is Hover:
+			count += 1
+	var unit := Hover.new()
+	unit.name = "Hover%d" % (count + 1)
+	add_child(unit)
+	unit.setup(cave, store, board, world_pos)
+	if count > 0:
+		unit.unit_name = "Hover %d" % (count + 1)
+		var label := unit.get_node_or_null("Name") as Label3D
+		if label:
+			label.text = unit.display_name()
+	miners.append(unit)
+	input_controller.miners = miners
+	return unit
+
+
 func _quad() -> Quad:
 	for miner in miners:
 		if miner is Quad:
@@ -461,7 +495,7 @@ func _restart() -> void:
 
 func _run_launch_hooks() -> void:
 	var args := OS.get_cmdline_user_args()
-	if not args.is_empty() and not args.has("--smoke") and not args.has("--standshot") and not args.has("--standdemo") and not args.has("--droneshot") and not args.has("--quadshot"):
+	if not args.is_empty() and not args.has("--smoke") and not args.has("--standshot") and not args.has("--standdemo") and not args.has("--droneshot") and not args.has("--quadshot") and not args.has("--hovershot") and not args.has("--watershot") and not args.has("--waterdemo"):
 		crew_gathers = false
 	if args.has("--smoke"):
 		await _run_smoke()
@@ -507,6 +541,12 @@ func _run_launch_hooks() -> void:
 		await _shot_drone(_shot_path(args, "--droneshot", "/tmp/rocks_drone.png"))
 	elif args.has("--quadshot"):
 		await _shot_quad(_shot_path(args, "--quadshot", "/tmp/rocks_quad.png"))
+	elif args.has("--hovershot"):
+		await _shot_hover(_shot_path(args, "--hovershot", "/tmp/rocks_hover.png"))
+	elif args.has("--watershot"):
+		await _shot_water(_shot_path(args, "--watershot", "/tmp/rocks_water.png"))
+	elif args.has("--waterdemo"):
+		await _run_water_demo(_shot_path(args, "--waterdemo", "/tmp/rocks_water_demo"))
 	elif args.has("--crystalshot"):
 		await _shot_crystal(_shot_path(args, "--crystalshot", "/tmp/rocks_crystal.png"))
 	elif args.has("--worksshot"):
@@ -734,6 +774,13 @@ func _drone() -> Drone:
 	return null
 
 
+func _hover() -> Hover:
+	for miner in miners:
+		if miner is Hover:
+			return miner
+	return null
+
+
 func _shot_drone(path: String) -> void:
 	var drone := _drone()
 	var hold := cave.world_to_tile(cave.base_center() + Vector3(2.2, 0, -1.4))
@@ -797,7 +844,7 @@ func _smoke_quad() -> bool:
 		return false
 	var driver: Miner = null
 	for miner in miners:
-		if not (miner is Hauler) and not (miner is Quad):
+		if not (miner is Hauler) and not (miner is Quad) and not (miner is Hover):
 			driver = miner
 			break
 	if driver == null:
@@ -838,7 +885,7 @@ func _smoke_quad() -> bool:
 		_smoke_fail("miner did not mount the quad")
 		return false
 	quad.player_locked = false
-	var goal := cave.nearest_open(start + Vector2i(-2, -1))
+	var goal := cave.nearest_walkable(start + Vector2i(-2, -1))
 	if goal.x < 0:
 		_smoke_fail("no floor for the quad drive check")
 		return false
@@ -856,11 +903,11 @@ func _smoke_quad() -> bool:
 	if not drove:
 		_smoke_fail("mounted quad did not drive to the ordered tile")
 		return false
-	var drop := cave.nearest_open(goal + Vector2i(1, 0))
+	var drop := cave.nearest_walkable(goal + Vector2i(1, 0))
 	if drop.x < 0:
 		drop = goal
 	if cave.holds_building(drop):
-		drop = cave.nearest_open(drop + Vector2i(1, 0))
+		drop = cave.nearest_walkable(drop + Vector2i(1, 0))
 	cave._spawn_pickup(drop, "crystal")
 	var pickup := cave.pickup_at(drop)
 	if pickup == null:
@@ -885,6 +932,432 @@ func _smoke_quad() -> bool:
 		miner.player_locked = false
 	print("SMOKE_QUAD crystals=", Game.crystals)
 	return true
+
+
+func _smoke_hover() -> bool:
+	var hover := _hover()
+	if hover == null:
+		_smoke_fail("hover missing")
+		return false
+	if hover.global_position.y < 0.7:
+		_smoke_fail("the hover is not flying")
+		return false
+	var start := cave.world_to_tile(cave.base_center())
+	var wall := _find_nearby_diggable(start)
+	hover.order_dig(wall)
+	if hover.state == Miner.State.DIG or hover.dig_target().x >= 0:
+		_smoke_fail("hover accepted a dig order")
+		return false
+	var park := hover.global_position
+	hover.order_move(cave.nearest_flyable(start + Vector2i(2, 0)))
+	if hover.global_position.distance_to(park) > 0.05 or not hover._path.is_empty():
+		_smoke_fail("an empty hover flew without a miner")
+		return false
+	if hover.can_flock():
+		_smoke_fail("an empty hover drifted with the idle flock")
+		return false
+	var driver: Miner = null
+	for miner in miners:
+		if not (miner is Hauler) and not (miner is Quad) and not (miner is Hover) and miner.riding == null:
+			driver = miner
+			break
+	if driver == null:
+		_smoke_fail("no miner can drive the hover")
+		return false
+	for miner in miners:
+		miner.player_locked = true
+	driver.player_locked = false
+	hover.player_locked = true
+	driver.global_position = Vector3(hover.global_position.x + 1.9, 0.0, hover.global_position.z + 0.2)
+	driver.order_mount(hover)
+	var mounted := false
+	for i in 480:
+		await get_tree().process_frame
+		if hover.driver == driver and driver.riding == hover:
+			mounted = true
+			break
+	if not mounted:
+		_smoke_fail("miner did not mount the hover")
+		return false
+	var water := _first_water()
+	if water.x < 0:
+		_smoke_fail("no water for the hover crossing")
+		return false
+	hover.player_locked = false
+	hover.order_move(water)
+	var crossed := false
+	for i in 700:
+		await get_tree().process_frame
+		hover.seat_driver()
+		if cave.is_water(hover.current_tile()) and hover.global_position.y > 0.7:
+			crossed = true
+			break
+	if not crossed:
+		_smoke_fail("mounted hover did not cross water")
+		return false
+	var rider := hover.dismount()
+	if rider != driver or hover.driver != null or driver.riding != null:
+		_smoke_fail("miner did not dismount the hover")
+		return false
+	if cave.is_water(driver.current_tile()) or cave.is_blocked(driver.current_tile()):
+		_smoke_fail("the hover dropped its miner onto water")
+		return false
+	for miner in miners:
+		miner.player_locked = false
+	print("SMOKE_HOVER water=", water)
+	return true
+
+
+func _smoke_water() -> bool:
+	var water := _first_water()
+	if water.x < 0:
+		_smoke_fail("the cave has no water")
+		return false
+	if cave.is_blocked(water):
+		_smoke_fail("water was treated as a wall")
+		return false
+	if not cave.walk_blocked(water) or cave.fly_blocked(water):
+		_smoke_fail("water must block walkers and stay open to flyers")
+		return false
+	var start := cave.world_to_tile(cave.base_center())
+	var ground_path := cave.find_path(start, water)
+	if not ground_path.is_empty():
+		_smoke_fail("a ground path crossed water")
+		return false
+	var air_path := cave.find_path(start, water, false, true)
+	if air_path.is_empty():
+		_smoke_fail("a flying path could not cross water")
+		return false
+	var left := cave.nearest_walkable(water + Vector2i(-3, 0))
+	var right := cave.nearest_walkable(water + Vector2i(3, 0))
+	var dry := cave.find_path(left, right)
+	if dry.is_empty():
+		_smoke_fail("water cut the dry route miners need")
+		return false
+	for tile in dry:
+		if cave.is_water(tile):
+			_smoke_fail("a dry route walked through water")
+			return false
+	var miner := miners[0]
+	var hauler := _hauler()
+	var drone := _drone()
+	for unit in miners:
+		unit.player_locked = true
+	miner.player_locked = false
+	miner.order_move(water)
+	if not await _smoke_until(func(): return miner.state == Miner.State.IDLE, 5.0):
+		_smoke_fail("a miner ordered onto water never stopped")
+		return false
+	if cave.is_water(miner.current_tile()):
+		_smoke_fail("a miner crossed water")
+		return false
+	if hauler:
+		hauler.player_locked = false
+		hauler.order_move(water)
+		if not await _smoke_until(func(): return hauler.state == Miner.State.IDLE, 5.0):
+			_smoke_fail("a hauler ordered onto water never stopped")
+			return false
+		if cave.is_water(hauler.current_tile()):
+			_smoke_fail("a hauler crossed water")
+			return false
+	var quad := _quad()
+	if quad == null:
+		_smoke_fail("quad missing for the water check")
+		return false
+	var rider: Miner = null
+	for unit in miners:
+		if not (unit is Hauler) and not (unit is Quad) and not (unit is Hover) and unit.riding == null:
+			rider = unit
+			break
+	if rider == null:
+		_smoke_fail("no miner can drive the quad for the water check")
+		return false
+	for unit in miners:
+		unit.player_locked = true
+	rider.player_locked = false
+	quad.player_locked = true
+	rider.global_position = quad.global_position + Vector3(1.9, 0.0, 0.2)
+	rider.order_mount(quad)
+	var mounted := false
+	for i in 480:
+		await get_tree().process_frame
+		if quad.driver == rider and rider.riding == quad:
+			mounted = true
+			break
+	if not mounted:
+		_smoke_fail("miner did not mount the quad for the water check")
+		return false
+	quad.player_locked = false
+	quad.order_move(water)
+	if not await _smoke_until(func(): return quad.state == Miner.State.IDLE, 12.0):
+		_smoke_fail("a mounted quad ordered onto water never stopped")
+		return false
+	if cave.is_water(quad.current_tile()):
+		_smoke_fail("a mounted quad crossed water")
+		return false
+	quad.dismount()
+	if drone == null:
+		_smoke_fail("drone missing for the water check")
+		return false
+	drone.player_locked = false
+	drone.order_move(water)
+	var flew := false
+	for i in 700:
+		await get_tree().process_frame
+		if cave.is_water(drone.current_tile()) and drone.global_position.y > 0.9:
+			flew = true
+			break
+	if not flew:
+		_smoke_fail("the drone did not cross water")
+		return false
+	for unit in miners:
+		unit.player_locked = false
+	print("SMOKE_WATER tile=", water)
+	return true
+
+
+func _first_water() -> Vector2i:
+	var start := cave.world_to_tile(cave.base_center())
+	var best := Vector2i(-1, -1)
+	var best_d := 1_000_000
+	for y in cave.level.height:
+		for x in cave.level.width:
+			var tile := Vector2i(x, y)
+			if not cave.is_water(tile):
+				continue
+			if cave.find_path(start, tile, false, true).is_empty():
+				continue
+			var d := absi(tile.x - start.x) + absi(tile.y - start.y)
+			if d < best_d:
+				best_d = d
+				best = tile
+	return best
+
+
+func _shot_hover(path: String) -> void:
+	var hover := _hover()
+	var hold := cave.world_to_tile(cave.base_center() + Vector3(2.2, 0, -1.4))
+	if cave.is_blocked(hold) or cave.is_water(hold):
+		hold = cave.nearest_walkable(hold)
+	for miner in miners:
+		miner.player_locked = true
+		if miner != hover and miner != miners[0]:
+			miner.global_position = cave.base_center() + Vector3(-3.2, 0, 3.4)
+	if hover:
+		hover.global_position = cave.tile_to_world(hold)
+		hover.carrying = "crystal"
+		hover._show_carry()
+		hover.set_selected(true)
+		hover.look_at(hover.global_position + Vector3(0.2, 0, -1), Vector3.UP)
+		if miners[0] is Miner and not (miners[0] is Hauler):
+			hover.try_mount(miners[0])
+			hover.seat_driver()
+		camera_rig.position = Vector3(hover.global_position.x, 0.55, hover.global_position.z)
+	camera_rig.distance = 4.2
+	camera_rig.pitch = deg_to_rad(-22.0)
+	camera_rig.yaw = deg_to_rad(148.0)
+	hud.visible = false
+	await get_tree().create_timer(0.25).timeout
+	await _capture_screenshot(path, 0.15)
+
+
+func _save_frame(path: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(path)
+	print("SCREENSHOT_SAVED ", path)
+
+
+func _water_demo_frame() -> void:
+	var water := _first_water()
+	if water.x >= 0:
+		camera_rig.position = cave.tile_to_world(water)
+	camera_rig.distance = 11.5
+	camera_rig.pitch = deg_to_rad(-42.0)
+	camera_rig.yaw = deg_to_rad(28.0)
+
+
+func _lock_crew_except(keep: Array) -> void:
+	for unit in miners:
+		unit.player_locked = not keep.has(unit)
+		unit.holding_position = not keep.has(unit)
+
+
+func _wait_idle(unit: Miner, seconds: float) -> void:
+	var left := seconds
+	while left > 0.0 and unit.state != Miner.State.IDLE:
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+	await get_tree().create_timer(0.35).timeout
+
+
+func _run_water_demo(prefix: String) -> void:
+	var water := _first_water()
+	if water.x < 0:
+		push_error("WATERDEMO no water")
+		get_tree().quit(1)
+		return
+	crew_gathers = false
+	_water_demo_frame()
+	await get_tree().create_timer(0.4).timeout
+	await _save_frame(prefix + "_start.png")
+
+	var miner := miners[0]
+	_lock_crew_except([miner])
+	miner.set_selected(true)
+	miner.order_move(water)
+	await _wait_idle(miner, 6.0)
+	print("WATERDEMO miner tile=", miner.current_tile(), " water=", cave.is_water(miner.current_tile()))
+	_water_demo_frame()
+	Game.show_toast("Only flying units can cross water")
+	await get_tree().create_timer(0.15).timeout
+	await _save_frame(prefix + "_miner_refused.png")
+	miner.set_selected(false)
+	miner.global_position = cave.base_center() + Vector3(-2.4, 0.0, 2.2)
+
+	var hauler := _hauler()
+	if hauler:
+		_lock_crew_except([hauler])
+		hauler.set_selected(true)
+		hauler.order_move(water)
+		await _wait_idle(hauler, 6.0)
+		print("WATERDEMO hauler tile=", hauler.current_tile(), " water=", cave.is_water(hauler.current_tile()))
+		_water_demo_frame()
+		Game.show_toast("Only flying units can cross water")
+		await get_tree().create_timer(0.15).timeout
+		await _save_frame(prefix + "_hauler_refused.png")
+		hauler.set_selected(false)
+		hauler.global_position = cave.base_center() + Vector3(2.6, 0.0, 2.4)
+
+	var quad := _quad()
+	var rider: Miner = null
+	for unit in miners:
+		if not (unit is Hauler) and not (unit is Quad) and not (unit is Hover) and unit.riding == null and unit != miner:
+			rider = unit
+			break
+	if quad and rider:
+		_lock_crew_except([rider, quad])
+		rider.global_position = quad.global_position + Vector3(1.6, 0.0, 0.2)
+		rider.order_mount(quad)
+		var mounted := false
+		for i in 360:
+			await get_tree().process_frame
+			if quad.driver == rider:
+				mounted = true
+				break
+		print("WATERDEMO quad mounted=", mounted)
+		quad.set_selected(true)
+		quad.order_move(water)
+		Game.show_toast("Only flying units can cross water")
+		await _wait_idle(quad, 8.0)
+		print("WATERDEMO quad tile=", quad.current_tile(), " water=", cave.is_water(quad.current_tile()))
+		_water_demo_frame()
+		Game.show_toast("Only flying units can cross water")
+		await get_tree().create_timer(0.15).timeout
+		await _save_frame(prefix + "_quad_refused.png")
+		quad.set_selected(false)
+		quad.dismount()
+		quad.global_position = cave.base_center() + Vector3(3.4, 0.0, -1.8)
+
+	var drone := _drone()
+	if drone:
+		_lock_crew_except([drone])
+		drone.set_selected(true)
+		drone.order_move(water)
+		var flew := false
+		for i in 700:
+			await get_tree().process_frame
+			if cave.is_water(drone.current_tile()):
+				flew = true
+				break
+		await get_tree().create_timer(0.4).timeout
+		print("WATERDEMO drone tile=", drone.current_tile(), " water=", cave.is_water(drone.current_tile()), " flew=", flew)
+		_water_demo_frame()
+		await _save_frame(prefix + "_drone_over_water.png")
+		drone.set_selected(false)
+
+	var hover := _hover()
+	var driver: Miner = null
+	for unit in miners:
+		if not (unit is Hauler) and not (unit is Quad) and not (unit is Hover) and unit.riding == null:
+			driver = unit
+			break
+	if hover and driver:
+		_lock_crew_except([driver, hover])
+		driver.global_position = hover.global_position + Vector3(1.6, 0.0, 0.2)
+		driver.order_mount(hover)
+		var hover_mounted := false
+		for i in 360:
+			await get_tree().process_frame
+			if hover.driver == driver:
+				hover_mounted = true
+				break
+		print("WATERDEMO hover mounted=", hover_mounted)
+		hover.set_selected(true)
+		hover.order_move(water)
+		var crossed := false
+		for i in 700:
+			await get_tree().process_frame
+			hover.seat_driver()
+			if cave.is_water(hover.current_tile()):
+				crossed = true
+				break
+		await get_tree().create_timer(0.4).timeout
+		print("WATERDEMO hover tile=", hover.current_tile(), " water=", cave.is_water(hover.current_tile()), " crossed=", crossed)
+		_water_demo_frame()
+		await _save_frame(prefix + "_hover_over_water.png")
+
+	var walker: Miner = null
+	for unit in miners:
+		if unit.riding == null and not (unit is Hauler) and not (unit is Quad) and not (unit is Hover) and not (unit is Drone):
+			walker = unit
+			break
+	if walker == null:
+		push_error("WATERDEMO no free miner to walk around")
+		get_tree().quit(1)
+		return
+	if hover:
+		hover.set_selected(false)
+		if hover.driver:
+			hover.dismount()
+		hover.global_position = cave.tile_to_world(water) + Vector3(0.0, hover.HOVER_Y, 0.0)
+	if drone:
+		drone.set_selected(false)
+	# The south pool sits against a wall, so the dry route goes around its west and east shores.
+	var near := cave.nearest_walkable(water + Vector2i(-2, 1))
+	var far := cave.nearest_walkable(water + Vector2i(3, 0))
+	walker.global_position = cave.tile_to_world(near)
+	await get_tree().process_frame
+	_lock_crew_except([walker])
+	walker.set_selected(true)
+	var crossed_water := false
+	walker.order_move(far)
+	var left := 12.0
+	while left > 0.0 and walker.state != Miner.State.IDLE:
+		await get_tree().process_frame
+		if cave.is_water(walker.current_tile()):
+			crossed_water = true
+		left -= get_process_delta_time()
+	await get_tree().create_timer(0.35).timeout
+	print("WATERDEMO walker tile=", walker.current_tile(), " water=", cave.is_water(walker.current_tile()), " crossed=", crossed_water, " start=", near, " goal=", far)
+	camera_rig.position = cave.tile_to_world(water)
+	camera_rig.distance = 13.0
+	camera_rig.pitch = deg_to_rad(-46.0)
+	camera_rig.yaw = deg_to_rad(18.0)
+	await _save_frame(prefix + "_miner_around.png")
+	get_tree().quit()
+
+
+func _shot_water(path: String) -> void:
+	var water := _first_water()
+	if water.x >= 0:
+		camera_rig.position = cave.tile_to_world(water)
+	camera_rig.distance = 9.5
+	camera_rig.pitch = deg_to_rad(-38.0)
+	camera_rig.yaw = deg_to_rad(28.0)
+	hud.visible = false
+	await get_tree().create_timer(0.25).timeout
+	await _capture_screenshot(path, 0.15)
 
 
 func _shot_works(path: String) -> void:
@@ -1143,6 +1616,10 @@ func _run_smoke() -> void:
 		return
 	if not await _smoke_quad():
 		return
+	if not await _smoke_hover():
+		return
+	if not await _smoke_water():
+		return
 	if not await _smoke_works():
 		return
 	# Find a loose wall next to the start chamber and dig it.
@@ -1153,7 +1630,7 @@ func _run_smoke() -> void:
 		return
 	miners[0].order_dig(wall)
 	var dug := false
-	for i in 600:
+	for i in 1800:
 		await get_tree().process_frame
 		if not cave.is_diggable(wall) and not cave.is_blocked(wall):
 			dug = true
@@ -1204,7 +1681,7 @@ func _smoke_works() -> bool:
 	if tile.x < 0 or cave.yard.commit_reason(BuildYard.WORKS, tile) != "Need %d ore" % BuildYard.WORKS_COST:
 		_smoke_fail("a production bay must cost ore")
 		return false
-	Game.add_ore(BuildYard.WORKS_COST + BuildYard.MINER_COST + BuildYard.HAULER_COST + BuildYard.DRONE_COST + BuildYard.QUAD_COST)
+	Game.add_ore(BuildYard.WORKS_COST + BuildYard.MINER_COST + BuildYard.HAULER_COST + BuildYard.DRONE_COST + BuildYard.QUAD_COST + BuildYard.HOVER_COST)
 	if not cave.yard.queue_site(BuildYard.WORKS, tile):
 		_smoke_fail("could not mark a production bay")
 		return false
@@ -1257,6 +1734,15 @@ func _smoke_works() -> bool:
 		return false
 	if not (miners[miners.size() - 1] is Quad):
 		_smoke_fail("the bay did not produce a quad")
+		return false
+	if cave.yard.start_job(tile, BuildYard.HOVER) != "":
+		_smoke_fail("the bay refused a hover")
+		return false
+	if not await _smoke_until(func(): return miners.size() > before + 4, BuildYard.HOVER_TIME + 2.0):
+		_smoke_fail("the bay did not produce a hover")
+		return false
+	if not (miners[miners.size() - 1] is Hover):
+		_smoke_fail("the bay did not produce a hover")
 		return false
 	print("SMOKE_WORKS units=", miners.size())
 	return true

@@ -30,6 +30,8 @@ const WALK_RADIUS := 1.32
 
 var level: LevelData
 var astar := AStarGrid2D.new()
+## Flying units use a second grid. Water is open to them and solid to walkers.
+var air_astar := AStarGrid2D.new()
 var tile_size: float = 2.0
 
 var _pickups_root: Node3D
@@ -75,16 +77,22 @@ func setup(p_level: LevelData, pickups_root: Node3D) -> void:
 
 
 func _build_pathfinding() -> void:
-	astar.region = Rect2i(0, 0, level.width, level.height)
-	astar.cell_size = Vector2.ONE
-	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
-	astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
-	astar.update()
+	_setup_grid(astar)
+	_setup_grid(air_astar)
 	for y in level.height:
 		for x in level.width:
 			var tile := Vector2i(x, y)
 			astar.set_point_solid(tile, walk_blocked(tile))
+			air_astar.set_point_solid(tile, fly_blocked(tile))
+
+
+func _setup_grid(grid: AStarGrid2D) -> void:
+	grid.region = Rect2i(0, 0, level.width, level.height)
+	grid.cell_size = Vector2.ONE
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	grid.update()
 
 
 func _rebuild_seam_details() -> void:
@@ -268,11 +276,28 @@ func world_to_tile(pos: Vector3) -> Vector2i:
 func is_blocked(tile: Vector2i) -> bool:
 	if not level.in_bounds(tile):
 		return true
-	return level.glyph(tile) != "."
+	var glyph := level.glyph(tile)
+	return glyph != "." and glyph != "~"
 
 
-## Walls, plus floor a robot cannot stand on beside the Tool Store or a finished building.
+## Standing water. Open space, but miners and ground vehicles cannot cross it.
+func is_water(tile: Vector2i) -> bool:
+	if level == null or not level.in_bounds(tile):
+		return false
+	return level.glyph(tile) == "~"
+
+
+## Walls, water, plus floor a robot cannot stand on beside the Tool Store or a finished building.
 func walk_blocked(tile: Vector2i) -> bool:
+	if is_blocked(tile) or is_water(tile):
+		return true
+	if level == null:
+		return true
+	return building_push(tile_to_world(tile), WALK_RADIUS, null).length() > 0.001
+
+
+## Walls and buildings. Flying units can cross water.
+func fly_blocked(tile: Vector2i) -> bool:
 	if is_blocked(tile):
 		return true
 	if level == null:
@@ -288,6 +313,7 @@ func refresh_walk_blocks() -> void:
 		for x in level.width:
 			var tile := Vector2i(x, y)
 			astar.set_point_solid(tile, walk_blocked(tile))
+			air_astar.set_point_solid(tile, fly_blocked(tile))
 
 
 ## Tiles covered by the Tool Store pad, plus any finished light or production bay.
@@ -385,42 +411,57 @@ func base_center() -> Vector3:
 	return _base_center
 
 
-func find_path(from_tile: Vector2i, to_tile: Vector2i, reach_site: bool = false) -> Array[Vector2i]:
+func find_path(from_tile: Vector2i, to_tile: Vector2i, reach_site: bool = false, flying: bool = false) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	if not level.in_bounds(from_tile) or not level.in_bounds(to_tile):
 		return result
+	var grid := air_astar if flying else astar
+	var blocked := fly_blocked(to_tile) if flying else walk_blocked(to_tile)
 	var site_goal := reach_site and yard != null and yard.is_site(to_tile) and not is_blocked(to_tile)
-	if walk_blocked(to_tile) and not site_goal:
+	if blocked and not site_goal:
 		return result
 	var start := from_tile
 	var opened_goal := false
-	if walk_blocked(start):
+	var start_blocked := fly_blocked(start) if flying else walk_blocked(start)
+	if start_blocked:
 		# The Tool Store keep-out can surround its own tile. Path from the nearest open floor.
-		start = nearest_walkable(from_tile)
+		start = nearest_flyable(from_tile) if flying else nearest_walkable(from_tile)
 		if start.x < 0:
 			return result
-	if site_goal and walk_blocked(to_tile):
+	if site_goal and blocked:
 		# A builder still has to reach an unfinished site beside a building.
-		astar.set_point_solid(to_tile, false)
+		grid.set_point_solid(to_tile, false)
 		opened_goal = true
-	var ids: Array[Vector2i] = astar.get_id_path(start, to_tile)
+	var ids: Array[Vector2i] = grid.get_id_path(start, to_tile)
 	if opened_goal:
-		astar.set_point_solid(to_tile, true)
+		grid.set_point_solid(to_tile, true)
 	for id in ids:
 		result.append(id)
 	return result
 
 
-## Nearest floor tile a robot can stand on, outside walls and finished buildings.
+## Nearest floor tile a robot can stand on, outside walls, water, and finished buildings.
 func nearest_walkable(tile: Vector2i) -> Vector2i:
-	if level.in_bounds(tile) and not walk_blocked(tile):
+	return _nearest_clear(tile, false)
+
+
+## Nearest tile a flying unit can occupy, including water.
+func nearest_flyable(tile: Vector2i) -> Vector2i:
+	return _nearest_clear(tile, true)
+
+
+func _nearest_clear(tile: Vector2i, flying: bool) -> Vector2i:
+	if level.in_bounds(tile) and not (fly_blocked(tile) if flying else walk_blocked(tile)):
 		return tile
 	var best := Vector2i(-1, -1)
 	var best_d := 1_000_000
 	for y in level.height:
 		for x in level.width:
 			var candidate := Vector2i(x, y)
-			if walk_blocked(candidate):
+			if flying:
+				if fly_blocked(candidate):
+					continue
+			elif walk_blocked(candidate):
 				continue
 			var d := absi(candidate.x - tile.x) + absi(candidate.y - tile.y)
 			if d < best_d:
@@ -451,7 +492,7 @@ func adjacent_open(tile: Vector2i, from_tile: Vector2i) -> Vector2i:
 	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 			Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
 		var n: Vector2i = tile + d
-		if level.in_bounds(n) and not is_blocked(n):
+		if level.in_bounds(n) and not is_blocked(n) and not is_water(n):
 			options.append(n)
 	if options.is_empty():
 		return Vector2i(-1, -1)
@@ -480,6 +521,7 @@ func dig_tile(tile: Vector2i) -> void:
 	var kind := wall_kind(tile)
 	level.set_glyph(tile, ".")
 	astar.set_point_solid(tile, walk_blocked(tile))
+	air_astar.set_point_solid(tile, fly_blocked(tile))
 	_refresh_explored()
 	terrain.clear_wear(tile)
 	_wear_shown.erase(tile)
@@ -503,6 +545,7 @@ func collapse_tile(tile: Vector2i) -> void:
 	var kind := wall_kind(tile)
 	level.set_glyph(tile, "R")
 	astar.set_point_solid(tile, true)
+	air_astar.set_point_solid(tile, true)
 	_refresh_explored()
 	_set_rumble(false)
 	terrain.rebuild_around(tile)
