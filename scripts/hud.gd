@@ -28,7 +28,8 @@ var _miner_btn: Button
 var _hauler_btn: Button
 var _drone_btn: Button
 var _quad_btn: Button
-var _produce_tools: HBoxContainer
+var _hover_btn: Button
+var _produce_tools: HFlowContainer
 var _works_open: bool = false
 var _build_kind: String = ""
 var _tools: HBoxContainer
@@ -147,24 +148,28 @@ func _build() -> void:
 	_build_tools.add_child(_path_btn)
 	_build_tools.add_child(_works_btn)
 
-	_produce_tools = HBoxContainer.new()
+	_produce_tools = HFlowContainer.new()
 	_produce_tools.name = "ProduceTools"
 	_produce_tools.mouse_filter = Control.MOUSE_FILTER_STOP
-	_produce_tools.add_theme_constant_override("separation", 10)
+	_produce_tools.add_theme_constant_override("h_separation", 10)
+	_produce_tools.add_theme_constant_override("v_separation", 8)
 	_produce_tools.visible = false
 	root.add_child(_produce_tools)
 	_miner_btn = _big_button("MINER", func(): produce_chosen.emit("miner"))
 	_hauler_btn = _big_button("HAULER", func(): produce_chosen.emit("hauler"))
 	_drone_btn = _big_button("DRONE", func(): produce_chosen.emit("drone"))
 	_quad_btn = _big_button("QUAD", func(): produce_chosen.emit("quad"))
+	_hover_btn = _big_button("HOVER", func(): produce_chosen.emit("hover"))
 	_miner_btn.custom_minimum_size = Vector2(108, 56)
 	_hauler_btn.custom_minimum_size = Vector2(108, 56)
 	_drone_btn.custom_minimum_size = Vector2(108, 56)
 	_quad_btn.custom_minimum_size = Vector2(108, 56)
+	_hover_btn.custom_minimum_size = Vector2(108, 56)
 	_produce_tools.add_child(_miner_btn)
 	_produce_tools.add_child(_hauler_btn)
 	_produce_tools.add_child(_drone_btn)
 	_produce_tools.add_child(_quad_btn)
+	_produce_tools.add_child(_hover_btn)
 
 	_help = Label.new()
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -369,6 +374,8 @@ func _refresh_build_buttons() -> void:
 		_drone_btn.text = "DRONE %d" % BuildYard.DRONE_COST
 	if _quad_btn:
 		_quad_btn.text = "QUAD %d" % BuildYard.QUAD_COST
+	if _hover_btn:
+		_hover_btn.text = "HOVER %d" % BuildYard.HOVER_COST
 
 
 func set_works_open(on: bool) -> void:
@@ -433,7 +440,7 @@ func _relayout() -> void:
 		_help.offset_top = -336 if _works_open else -272
 		_help.offset_right = 700
 		_help.offset_bottom = -220 if _works_open else -156
-		_help.text = "WASD pan · Q/E rotate · wheel zoom · drag select · right-click dig/move\nLIGHT, PATH, and WORKS spend ore. A miner builds the site. Click a finished bay to make robots.\nSelect a miner, then right-click the quad to mount. Right-click the driven quad to dismount."
+		_help.text = "WASD pan · Q/E rotate · wheel zoom · drag select · right-click dig/move\nLIGHT, PATH, and WORKS spend ore. A miner builds the site. Click a finished bay to make robots.\nSelect a miner, then right-click a quad or hover to mount. Only flying units can cross water."
 
 	_tools.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_tools.offset_left = 8

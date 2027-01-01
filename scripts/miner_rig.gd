@@ -51,6 +51,9 @@ var _carry_glow: OmniLight3D
 var _beam: MeshInstance3D
 var _ring: MeshInstance3D
 
+var _ride_seat: Vector3 = QuadRig.SEAT
+var _ride_peg: Vector3 = QuadRig.PEG
+var _ride_grip: Vector3 = QuadRig.GRIP
 var _plate: StandardMaterial3D
 var _seed: int = 0
 var _anim_time: float = 0.0
@@ -116,6 +119,13 @@ func show_carry(kind: String) -> void:
 		_carry.scale = Vector3.ONE
 		_carry_glow.light_color = Palette.GREEN
 		_carry_glow.light_energy = 0.8
+
+
+func set_ride_points(seat: Vector3, peg: Vector3, grip: Vector3) -> void:
+	_ride_seat = seat
+	_ride_peg = peg
+	_ride_grip = grip
+	_anim_frame = -1
 
 
 func tick(delta: float, pose: String, speed_scale: float = 1.0) -> void:
@@ -204,11 +214,11 @@ func _pose_dig(frame: int) -> void:
 	_reach_arm(0, _tool.transform * GRIP_FORE)
 
 
-## Seated on a quad. The rig shares the quad's origin and scale, so the seat,
-## running boards, and grips are the quad's own points.
+## Seated on a quad or hover. The rig shares the vehicle origin and scale, so the
+## seat, pegs, and grips are the vehicle's own points.
 func _pose_ride(frame: int) -> void:
 	var shake := 0.004 if posmod(frame, 4) < 2 else 0.0
-	_hips.position = QuadRig.SEAT + Vector3(0, shake, 0)
+	_hips.position = _ride_seat + Vector3(0, shake, 0)
 	_hips.rotation = Vector3.ZERO
 	_torso.rotation = Vector3(-0.22, 0, 0)
 	var look: float = [0.0, 0.0, 0.22, 0.0, 0.0, -0.22][posmod(frame / 14, 6)]
@@ -216,8 +226,8 @@ func _pose_ride(frame: int) -> void:
 	var to_torso := (_hips.transform * _torso.transform).affine_inverse()
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
-		_place_foot(i, Vector3((QuadRig.PEG.x - HIP_X) * side, QuadRig.PEG.y + ANKLE_Y, QuadRig.PEG.z), 0.0)
-		_reach_arm(i, to_torso * Vector3(QuadRig.GRIP.x * side, QuadRig.GRIP.y + 0.02, QuadRig.GRIP.z))
+		_place_foot(i, Vector3((_ride_peg.x - HIP_X) * side, _ride_peg.y + ANKLE_Y, _ride_peg.z), 0.0)
+		_reach_arm(i, to_torso * Vector3(_ride_grip.x * side, _ride_grip.y + 0.02, _ride_grip.z))
 	_stow_tool()
 
 

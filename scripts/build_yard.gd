@@ -4,7 +4,7 @@ extends Node3D
 ## Player-built light pods, paths, and the production bay. A click marks a site
 ## and spends ore. Miners then construct it. Lights must stand near the Tool
 ## Store, a finished light pod, or a finished bay. Finished paths speed miners
-## up. A finished bay can produce miners, haulers, drones, and quads.
+## up. A finished bay can produce miners, haulers, drones, quads, and hovers.
 
 signal unit_ready(tile: Vector2i, kind: String)
 
@@ -15,6 +15,7 @@ const MINER := "miner"
 const HAULER := "hauler"
 const DRONE := "drone"
 const QUAD := "quad"
+const HOVER := "hover"
 const LIGHT_RANGE := 3
 const PATH_SPEED := 1.3
 const LIGHT_COST := 3
@@ -24,6 +25,7 @@ const MINER_COST := 4
 const HAULER_COST := 6
 const DRONE_COST := 5
 const QUAD_COST := 7
+const HOVER_COST := 8
 const LIGHT_TIME := 3.2
 const PATH_TIME := 1.4
 const WORKS_TIME := 5.5
@@ -31,6 +33,7 @@ const MINER_TIME := 4.0
 const HAULER_TIME := 5.0
 const DRONE_TIME := 4.5
 const QUAD_TIME := 5.5
+const HOVER_TIME := 5.5
 
 var cave: CaveWorld
 var store_tiles: Array[Vector2i] = []
@@ -72,6 +75,8 @@ func cost_of(kind: String) -> int:
 		return DRONE_COST
 	if kind == QUAD:
 		return QUAD_COST
+	if kind == HOVER:
+		return HOVER_COST
 	return PATH_COST
 
 
@@ -88,6 +93,8 @@ func build_time(kind: String) -> float:
 		return DRONE_TIME
 	if kind == QUAD:
 		return QUAD_TIME
+	if kind == HOVER:
+		return HOVER_TIME
 	return PATH_TIME
 
 
@@ -149,8 +156,8 @@ func job_kind(tile: Vector2i) -> String:
 func start_job(tile: Vector2i, kind: String) -> String:
 	if not has_works(tile):
 		return "Build the production bay first"
-	if kind != MINER and kind != HAULER and kind != DRONE and kind != QUAD:
-		return "The bay builds miners, haulers, drones, and quads"
+	if kind != MINER and kind != HAULER and kind != DRONE and kind != QUAD and kind != HOVER:
+		return "The bay builds miners, haulers, drones, quads, and hovers"
 	if _jobs.has(tile):
 		return "The bay is already building"
 	var cost := cost_of(kind)
@@ -204,7 +211,7 @@ func built_count(kind: String) -> int:
 func reject_reason(kind: String, tile: Vector2i) -> String:
 	if cave == null or not cave.level.in_bounds(tile):
 		return "Build on open floor"
-	if cave.is_blocked(tile) or not cave.is_explored(tile):
+	if cave.is_blocked(tile) or cave.is_water(tile) or not cave.is_explored(tile):
 		return "Build on floor the crew can reach"
 	if _built.has(tile) or _sites.has(tile):
 		return "Something is already built there"

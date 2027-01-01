@@ -15,6 +15,18 @@ const SEAT := Vector3(0, 0.68, 0.14)
 const PEG := Vector3(0.27, 0.36, -0.16)
 const GRIP := Vector3(0.25, 0.90, -0.23)
 
+
+func ride_seat() -> Vector3:
+	return SEAT
+
+
+func ride_peg() -> Vector3:
+	return PEG
+
+
+func ride_grip() -> Vector3:
+	return GRIP
+
 var _bob: float = 0.0
 
 

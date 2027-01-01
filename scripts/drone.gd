@@ -24,6 +24,10 @@ func display_name() -> String:
 	return "Drone"
 
 
+func can_fly() -> bool:
+	return true
+
+
 func body_radius() -> float:
 	return 0.90
 
@@ -101,6 +105,6 @@ func _line_open(from_tile: Vector2i, to_tile: Vector2i) -> bool:
 	var steps := maxi(1, int(ceil(span / 0.35)))
 	for i in range(steps + 1):
 		var point := start.lerp(goal, float(i) / float(steps))
-		if cave.walk_blocked(cave.world_to_tile(point)):
+		if cave.fly_blocked(cave.world_to_tile(point)):
 			return false
 	return true
