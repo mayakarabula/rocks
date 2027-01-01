@@ -216,11 +216,12 @@ static func _ground_texel(kind: String, x: int, y: int, layers: Dictionary) -> C
 		"base_floor":
 			return _deck_texel(x, y, patch, grit)
 		"water":
-			c = Palette.SLATE.lerp(Palette.GUNMETAL, 0.42 + patch * 0.28)
-			if grit > 0.82:
-				c = c.lerp(Palette.CONCRETE, 0.28)
-			elif grit < 0.12:
-				c = c.darkened(0.16)
+			c = Palette.WATER_DEEP.lerp(Palette.WATER, 0.48 + patch * 0.40)
+			if grit > 0.78:
+				c = c.lerp(Palette.WATER_LIGHT, 0.42)
+			elif grit < 0.14:
+				c = c.darkened(0.08)
+			return c
 		_:
 			# Packed dust and gravel, kept quiet so miners stand out against it.
 			c = Palette.SLATE.lerp(Palette.GRAY, 0.30 + patch * 0.34).darkened(crack * 0.16)

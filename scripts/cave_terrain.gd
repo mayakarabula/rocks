@@ -288,15 +288,16 @@ func _emit_water(tile: Vector2i, surface: Surface) -> void:
 		for ix in n:
 			var p := origin + Vector3(ix, 0, iz) * (size / FLOOR_CELLS)
 			var ripple := _chip.get_noise_2d(p.x * 1.6, p.z * 1.6)
-			# Dark slate pool, clearly below the floor, with pale grit highlights. No cyan.
-			var shade := clampf(0.30 + ripple * 0.07 + _bulk.get_noise_2d(p.x, p.z) * 0.04, 0.22, 0.40)
+			# Blue cave water, clearly below the floor, with lighter ripple highlights.
+			var shade := clampf(0.86 + ripple * 0.08 + _bulk.get_noise_2d(p.x, p.z) * 0.04, 0.76, 0.98)
 			if ripple > 0.42:
-				shade = minf(0.48, shade + 0.06)
+				shade = minf(1.0, shade + 0.06)
+			var tint := Color(shade * 0.62, shade * 0.82, shade)
 			# A pale rim on the shoreline, so the pool edge reads at a glance.
 			if _water_shore(tile, ix, iz):
-				shade = 0.80
+				tint = Color(0.78, 0.88, 0.98)
 			points.append(p)
-			tints.append(Color(shade * 0.94, shade * 0.96, shade))
+			tints.append(tint)
 	for iz in FLOOR_CELLS:
 		for ix in FLOOR_CELLS:
 			var a := iz * n + ix

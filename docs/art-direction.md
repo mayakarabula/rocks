@@ -1,6 +1,6 @@
 # Art direction
 
-Rocks uses a PS2-era cassette-futurism look: chunky retro-industrial hardware, worn concrete and gunmetal, and a strict four-family palette. The source of truth in code is `scripts/palette.gd`.
+Rocks uses a PS2-era cassette-futurism look: chunky retro-industrial hardware, worn concrete and gunmetal, and a strict palette. The source of truth in code is `scripts/palette.gd`.
 
 ## Palette
 
@@ -13,6 +13,9 @@ Rocks uses a PS2-era cassette-futurism look: chunky retro-industrial hardware, w
 | AMBER | `#C9842A` | Ore metal, warm work lights |
 | GREEN | `#3F9A4C` | Crystal facets, crystal glow |
 | GREEN_DIM | `#246B32` | Deep crystal shadow |
+| WATER_DEEP | `#1E5A9A` | Deep cave water |
+| WATER | `#2F7FD4` | Cave water body |
+| WATER_LIGHT | `#7EB6EA` | Water ripples and pale shore |
 | CONCRETE | `#8D8982` | Loose rock, dusty floors |
 | GRAY | `#6A6E72` | Hard rock, cave floors, roof faces, secondary machinery |
 | GUNMETAL | `#3E4448` | Cave roof grit, machine frames, Tool Store trim |
@@ -20,7 +23,7 @@ Rocks uses a PS2-era cassette-futurism look: chunky retro-industrial hardware, w
 | BLACK | `#0A0A0B` | UI chrome, visors, deep shadow |
 | VOID | `#050506` | Fog, background, cave dark |
 
-Do not introduce cyan, teal, or toy-plastic colours. Green is reserved for crystals. Crystals glow green, with pale facet highlights. Ore reads as amber metal in gray rock.
+Do not introduce cyan, teal, or toy-plastic colours. Green is reserved for crystals. Blue is reserved for cave water. Crystals glow green, with pale facet highlights. Ore reads as amber metal in gray rock.
 
 ## Readability
 
@@ -108,7 +111,7 @@ A flying sled, stencilled HV-1, a little wider than the quad:
 - While a wall is drilled it darkens steadily toward charcoal, the way Rock Raiders showed dig progress. The outline stays on until the wall breaks.
 - Only walls that touch reachable floor can be queued or ordered. Buried or sealed walls stay unmarked.
 - Floors stay darker and quieter than the walls and miners: packed dust and gravel, sooty at the edges. Steel deck plates surround the Tool Store, darkened and sooted so the pad sits in the cave floor.
-- Water is a dark slate pool, a little below the floor, with pale grit highlights. It stays in the cave palette and never reads as cyan or teal.
+- Water is a blue pool, a little below the floor, with lighter ripple highlights and a pale shore rim. It reads as blue at gameplay zoom and stays distinct from crystal green.
 - The Tool Store is a worn concrete-and-gunmetal shelter: panel seams, a sooty plinth, a recessed door, and hazard stripes dulled toward ORANGE_DIM. It uses the same grit material as the cave clutter.
 - Built paths use the same steel-plate language as the Tool Store deck: seams, corner bolts, and tread bars. A worn orange line runs across each plate. Built light pods match the tripod work lights. A marked site shows the same shape unfinished and rises as a miner constructs it.
 - The production bay is a dark open works, distinct from the cream Tool Store: no front wall, side pylons, a rolled-up door, a crane that reaches out of the mouth, a tall stack, and a side tank. A finished bay shows an orange ring while it is selected.

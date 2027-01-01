@@ -74,7 +74,7 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Drone | The small quadcopter flies above open floor and water, collects ore and crystals, and carries them to the Tool Store. Walls still block it. It does not dig or build |
 | Quad | A four-wheel car with a small rear hauler bed. Select a miner and right-click the quad to mount. The driven quad moves faster, collects nearby ore and crystals on its own, and carries them to the Tool Store. Right-click the driven quad to dismount. An empty quad stays parked. It cannot cross water. It does not dig or build |
 | Hover | A flying sled a miner can mount. Select a miner and right-click the hover to mount. The driven hover flies over floor and water, collects nearby ore and crystals on its own, and carries them to the Tool Store. Right-click the driven hover to dismount. An empty hover stays parked. It does not dig or build |
-| Water | Dark slate pools in the cave floor. Miners, the hauler, and the quad cannot stand on or cross water. The drone and a mounted hover can |
+| Water | Blue pools in the cave floor. Miners, the hauler, and the quad cannot stand on or cross water. The drone and a mounted hover can |
 | Names | Each robot shows its name above it. Humanoid miners all wear the same light amber gear |
 | Standing | Idle robots stay where they finished and keep a flock distance from each other. They walk back to the Tool Store only while carrying ore or a crystal. Robots stay out of the Tool Store and finished buildings |
 
@@ -116,7 +116,7 @@ levels/cave_01.json    Data-driven tile map
 scenes/main.tscn       Root scene
 scripts/               Gameplay (GDScript)
   game.gd              Autoload: resources, priorities, win
-  palette.gd           Shared WHITE / ORANGE / GRAY / BLACK palette
+  palette.gd           Shared WHITE / ORANGE / GRAY / BLACK palette, plus crystal green and water blue
 assets/fonts/          Bundled JetBrains Mono for the HUD
   cave_world.gd        Grid, corner-height terrain meshes, AStarGrid2D
   rock_factory.gd      Procedural rock textures, crystal, and ore meshes
