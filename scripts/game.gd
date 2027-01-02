@@ -23,6 +23,8 @@ var mission_won: bool = false
 ## After the quota, the crew can keep working in the same cave.
 var continued: bool = false
 var level_name: String = "First Pocket"
+## Seed for the generated cave. 0 means the next launch picks one.
+var cave_seed: int = 0
 
 ## Highest priority first. Idle miners consult this list.
 var priorities: Array[String] = ["dig", "collect_crystal", "build", "collect_ore"]

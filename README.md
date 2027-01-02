@@ -2,7 +2,7 @@
 
 Working title for a modern spiritual successor to the 1999 cave-digging RTS Rock Raiders. Concept name: **Planet U, Deeper**.
 
-This repository is the first playable vertical slice: one hand-made 24×24 cave, three miners, one wheeled hauler, one flying drone, one quad car, one flying hover, a Tool Store, dig / collect jobs, and a crystal quota. Water pools sit in the cave. Miners and ground vehicles cannot cross water. Only flying units can. The look is PS2-era cassette futurism: worn concrete, gunmetal, bone-white suits, and hazard orange, locked to the palette in `docs/art-direction.md`. Wall faces read as concrete, floors as darker gunmetal, and the roof as near-black. HUD panels use chunky bevels, hazard-stripe headers, and bundled JetBrains Mono. On a narrow phone screen the top bar wraps to compact counters, and job priority stays behind a **JOBS** toggle so the cave remains visible. Cave walls use the same grid structure as classic cave-digging RTS maps: full-height rock from floor to a shared roof, with corner slopes carved by neighbouring tiles.
+This repository is the first playable vertical slice: a generated cave with rooms, a river, ore, and crystals, three miners, one wheeled hauler, one flying drone, one quad car, one flying hover, a Tool Store, dig / collect jobs, and a crystal quota. Water pools sit in the cave. Miners and ground vehicles cannot cross water. Only flying units can. The look is PS2-era cassette futurism: worn concrete, gunmetal, bone-white suits, and hazard orange, locked to the palette in `docs/art-direction.md`. Wall faces read as concrete, floors as darker gunmetal, and the roof as near-black. HUD panels use chunky bevels, hazard-stripe headers, and bundled JetBrains Mono. On a narrow phone screen the top bar wraps to compact counters, and job priority stays behind a **JOBS** toggle so the cave remains visible. Cave walls use the same grid structure as classic cave-digging RTS maps: full-height rock from floor to a shared roof, with corner slopes carved by neighbouring tiles.
 
 The slice runs in the Godot editor and as a **single-threaded Web export** (Compatibility / WebGL 2), including phones.
 
@@ -20,6 +20,9 @@ Headless check:
 godot --headless --path . --import
 godot --headless --path . -- --smoke
 godot --path . -- --ps2-height 720
+godot --path . -- --seed 17
+godot --headless --path . -- --gendump --seed 17
+godot --path . -- --hand
 ```
 
 ## Play in the browser
@@ -96,7 +99,9 @@ A direct order always overrides automation. Idle miners then pick the highest-pr
 
 ## Mission
 
-Dig out of the starting pocket, collect ore and energy crystals, and carry them back to the Tool Store. Collect **5 crystals** to finish. After that, **CONTINUE** keeps the same cave open and **PLAY AGAIN** restarts the mission. One wall is unstable and will rumble, then collapse and block a neighbouring tile. Unexplored caves stay dark until the crew opens them.
+Dig out of the starting pocket, collect ore and energy crystals, and carry them back to the Tool Store. Collect **5 crystals** to finish. After that, **CONTINUE** keeps the same cave open and **PLAY AGAIN** rebuilds the same generated cave. Each launch picks a new seed unless you pass `--seed`. `--hand` loads the old authored map. One wall is unstable and will rumble, then collapse and block a neighbouring tile. Unexplored caves stay dark until the crew opens them.
+
+`scripts/cave_generator.gd` builds the cave from a seed. It fills a rock field, carves a sealed starting pocket and separate rooms, cuts a winding river, then sprinkles ore and crystal walls. The same seed always builds the same cave.
 
 Wall types:
 
@@ -112,12 +117,13 @@ Walls rise to a common roof. Outer corners cut into sloped wedges, inner corners
 ```
 project.godot          Godot 4.8 project, Compatibility renderer
 export_presets.cfg     Single-threaded Web export
-levels/cave_01.json    Data-driven tile map
+levels/cave_01.json    Hand-made tile map used by smoke and `--hand`
 scenes/main.tscn       Root scene
 scripts/               Gameplay (GDScript)
   game.gd              Autoload: resources, priorities, win
   palette.gd           Shared WHITE / ORANGE / GRAY / BLACK palette, plus crystal green and water blue
 assets/fonts/          Bundled JetBrains Mono for the HUD
+  cave_generator.gd    Seeded rooms, river, ore, and crystal placement
   cave_world.gd        Grid, corner-height terrain meshes, AStarGrid2D
   rock_factory.gd      Procedural rock textures, crystal, and ore meshes
 docs/art-direction.md  Palette hex values and rendering notes
@@ -148,9 +154,9 @@ tools/                 Export and smoke scripts
 .github/workflows/     Web export + Pages deploy
 ```
 
-Add a level by copying `levels/cave_01.json`, editing the 24×24 glyph rows, and pointing `LEVEL_PATH` in `scripts/main.gd` at the new file.
+Play generates a 32×32 cave. To load the authored map instead, launch with `--hand`. That map is `levels/cave_01.json`; copy it and edit the 24×24 glyph rows if you want another hand-made layout.
 
-Glyphs: `.` floor, `#` loose, `H` hard, `S` solid, `O` ore, `C` crystal, `B` Tool Store floor, `L` unstable wall.
+Glyphs: `.` floor, `#` loose, `H` hard, `S` solid, `O` ore, `C` crystal, `B` Tool Store floor, `L` unstable wall, `~` water.
 
 ## Next steps
 

@@ -374,6 +374,19 @@ func is_explored(tile: Vector2i) -> bool:
 	return _explored.has(tile)
 
 
+## Used by the generator overview shot so the carved layout is visible.
+func reveal_all() -> void:
+	_explored.clear()
+	for y in level.height:
+		for x in level.width:
+			var tile := Vector2i(x, y)
+			if not is_blocked(tile):
+				_explored[tile] = true
+	terrain.relight()
+	clutter.refresh_all()
+	_rebuild_seam_details()
+
+
 func _refresh_explored() -> void:
 	_explored.clear()
 	var seeds: Array[Vector2i] = []

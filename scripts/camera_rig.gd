@@ -17,6 +17,7 @@ var _mouse_moved: bool = false
 
 func setup(map_world_size: float) -> void:
 	map_limit = map_world_size * 0.65
+	max_distance = maxf(38.0, map_world_size * 0.72)
 	camera = Camera3D.new()
 	camera.fov = 50.0
 	camera.near = 0.1

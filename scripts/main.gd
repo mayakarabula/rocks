@@ -21,7 +21,7 @@ var _smoke_sealed: Array[Vector2i] = []
 
 func _ready() -> void:
 	_read_ps2_height_arg()
-	_level = LevelData.load_json(LEVEL_PATH)
+	_level = _load_level()
 	if _level == null:
 		push_error("Failed to load level")
 		return
@@ -491,23 +491,49 @@ func _quad() -> Quad:
 	return null
 
 
+func _load_level() -> LevelData:
+	var args := OS.get_cmdline_user_args()
+	# Smoke and the hand-built shots keep the authored cave. Play generates one.
+	if args.has("--smoke") or args.has("--hand"):
+		return LevelData.load_json(LEVEL_PATH)
+	var seed := _resolve_seed(args)
+	Game.cave_seed = seed
+	print("CAVE_SEED ", seed)
+	return CaveGenerator.generate(seed)
+
+
+func _resolve_seed(args: PackedStringArray) -> int:
+	var idx := args.find("--seed")
+	if idx >= 0 and idx + 1 < args.size() and str(args[idx + 1]).is_valid_int():
+		return int(args[idx + 1])
+	if Game.cave_seed != 0:
+		return Game.cave_seed
+	randomize()
+	return randi()
+
+
 func _restart() -> void:
 	get_tree().reload_current_scene()
 
 
 func _run_launch_hooks() -> void:
 	var args := OS.get_cmdline_user_args()
-	if not args.is_empty() and not args.has("--smoke") and not args.has("--standshot") and not args.has("--standdemo") and not args.has("--droneshot") and not args.has("--quadshot") and not args.has("--hovershot") and not args.has("--watershot") and not args.has("--waterdemo") and not args.has("--cluttershot"):
+	if not args.is_empty() and not args.has("--smoke") and not args.has("--standshot") and not args.has("--standdemo") and not args.has("--droneshot") and not args.has("--quadshot") and not args.has("--hovershot") and not args.has("--watershot") and not args.has("--waterdemo") and not args.has("--cluttershot") and not args.has("--genshot") and not args.has("--gendump"):
 		crew_gathers = false
 	if args.has("--smoke"):
 		await _run_smoke()
+	elif args.has("--gendump"):
+		print(CaveGenerator.dump(_level))
+		get_tree().quit()
+	elif args.has("--genshot"):
+		await _shot_generated(_shot_path(args, "--genshot", "/tmp/rocks_generated"))
 	elif args.has("--demo"):
 		await _run_demo()
 	elif args.has("--vista"):
 		camera_rig.distance = 30.0
 		camera_rig.pitch = deg_to_rad(-46.0)
 		camera_rig.yaw = deg_to_rad(42.0)
-		camera_rig.position = cave.tile_to_world(Vector2i(11, 11))
+		camera_rig.position = cave.tile_to_world(Vector2i(_level.width / 2, _level.height / 2))
 		await _capture_screenshot(_shot_path(args, "--vista", "/tmp/rocks_vista.png"))
 	elif args.has("--closeup"):
 		camera_rig.distance = 11.0
@@ -1649,8 +1675,64 @@ func _run_demo() -> void:
 	get_tree().quit()
 
 
+func _shot_generated(prefix: String) -> void:
+	print(CaveGenerator.dump(_level))
+	camera_rig.position = cave.base_center()
+	camera_rig.distance = 14.0
+	camera_rig.pitch = deg_to_rad(-46.0)
+	camera_rig.yaw = deg_to_rad(38.0)
+	await get_tree().create_timer(0.35).timeout
+	await _save_frame(prefix + "_start.png")
+	# Light the whole cave for this overview only, so rooms, rivers, ore, and crystals can be judged.
+	cave.reveal_all()
+	await get_tree().create_timer(0.8).timeout
+	hud.visible = false
+	camera_rig.position = cave.tile_to_world(Vector2i(_level.width / 2, _level.height / 2))
+	camera_rig.distance = camera_rig.max_distance
+	camera_rig.pitch = deg_to_rad(-52.0)
+	camera_rig.yaw = deg_to_rad(42.0)
+	await get_tree().create_timer(0.3).timeout
+	await _save_frame(prefix + "_map.png")
+	get_tree().quit()
+
+
+func _smoke_generator() -> bool:
+	var first := CaveGenerator.generate(17)
+	var again := CaveGenerator.generate(17)
+	if first == null or again == null:
+		_smoke_fail("cave generator returned no level")
+		return false
+	if CaveGenerator.dump(first) != CaveGenerator.dump(again):
+		_smoke_fail("the same seed built two different caves")
+		return false
+	for seed in [3, 17, 42, 90]:
+		var level := CaveGenerator.generate(seed)
+		if level == null or level.base_tiles.size() < 2:
+			_smoke_fail("generated cave %d has no Tool Store floor" % seed)
+			return false
+		var crystals := 0
+		var ore := 0
+		var water := 0
+		for y in level.height:
+			for x in level.width:
+				match level.glyph(Vector2i(x, y)):
+					"C":
+						crystals += 1
+					"O":
+						ore += 1
+					"~":
+						water += 1
+		if crystals < level.win_crystals or ore < 6 or water < 10:
+			_smoke_fail("generated cave %d is missing crystals, ore, or a river" % seed)
+			return false
+	print("SMOKE_GENERATOR seeds=4")
+	return true
+
+
 func _run_smoke() -> void:
 	print("SMOKE_START")
+	if not _smoke_generator():
+		return
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if miners.size() < 2:
