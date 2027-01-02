@@ -134,7 +134,7 @@ shaders/headlamp_beam.gdshader  Cheap additive headlamp cone with dithered fallo
   hover_rig.gd         Four-fan hover hull, driver seat points, and rear bed
   vehicle_rig.gd       Shared vehicle kit: wheels, reels, CRTs, lamps, hazard plates
   cave_terrain.gd      Chunked rock walls and floors
-  cave_clutter.gd      Mining props in explored caves, work lights, loose stone
+  cave_clutter.gd      Mining props in the starting cave, work lights, loose stone
   build_yard.gd        Player-built light pods, paths, and the production bay
   miner_rig.gd         Humanoid robot miner: plating, drill, headlamp, IK poses
   body_mesh.gd         Lofted, grime-tinted mesh builder

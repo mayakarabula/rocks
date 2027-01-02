@@ -1022,6 +1022,9 @@ func _smoke_clutter() -> bool:
 	if cave.clutter.has_leftovers_in_unexplored():
 		_smoke_fail("an unexplored cave still has leftover props")
 		return false
+	if cave.clutter.has_work_light_in_unexplored():
+		_smoke_fail("an unexplored cave still has a work light")
+		return false
 	_smoke_sealed.clear()
 	for y in cave.level.height:
 		for x in cave.level.width:
@@ -1750,6 +1753,12 @@ func _run_smoke() -> void:
 		if cave.is_explored(tile) and cave.clutter.has_leftover_on(tile):
 			_smoke_fail("a newly opened cave gained leftover props")
 			return
+		if cave.is_explored(tile) and cave.clutter.has_kind_on(tile, "work_light"):
+			_smoke_fail("a newly opened cave gained a work light")
+			return
+	if cave.clutter.has_work_light_in_unexplored():
+		_smoke_fail("digging left a work light in a still-sealed cave")
+		return
 	# Play the mission: queue reachable digs and let miners collect crystals.
 	Engine.time_scale = 12.0
 	var guard := 0
