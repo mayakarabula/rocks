@@ -96,6 +96,12 @@ func on_tile_blocked(tile: Vector2i) -> void:
 	_refresh(tile)
 
 
+func refresh_all() -> void:
+	for chunk in terrain.all_chunks():
+		if not _pending.has(chunk):
+			_pending.append(chunk)
+
+
 func _refresh(tile: Vector2i) -> void:
 	for chunk in terrain.chunks_around(tile):
 		if not _pending.has(chunk):
