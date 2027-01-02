@@ -33,7 +33,7 @@ Keep the playable cave bright enough to separate surfaces at a glance:
 - Floors: GUNMETAL / SLATE
 - Roof and distant void: SLATE / BLACK / VOID
 - Fog uses depth fade and starts beyond the nearby chambers
-- Unexplored caves stay nearly black, so sealed rooms are hard to read until the crew opens them
+- Unexplored caves stay dim, darker than the lit rooms and still readable as rock, until the crew opens them
 
 Hazard orange/black stripes mark the Tool Store trim, HUD panel edges, and selected miners. On the store the stripes are worn and broken into short plates. A queued or ordered dig is an orange outline that follows the exposed faces of that wall.
 

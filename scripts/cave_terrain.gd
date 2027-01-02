@@ -10,8 +10,8 @@ const ROCK_CELLS := 6
 const FLOOR_CELLS := 4
 const FLOOR_Y := 0.02
 const CREST := 1.3
-## Unexplored caves stay this dark, so a sealed room is hard to read.
-const UNLIT := 0.07
+## Unexplored caves stay this dark: dim, and still readable as rock rather than black.
+const UNLIT := 0.36
 ## Wall profile as [distance into the rock, height]: a cut face, a ledge, then
 ## a second face up to the roof.
 const PROFILE := [
