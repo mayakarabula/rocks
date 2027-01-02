@@ -19,7 +19,7 @@ func setup(p_cave: CaveWorld, p_tiles: Array[Vector2i], p_delay: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if Game.mission_won or _target.x < 0:
+	if Game.mission_locked() or _target.x < 0:
 		return
 	_elapsed += delta
 	match _phase:

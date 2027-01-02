@@ -92,11 +92,11 @@ The playable URL is `https://<owner>.github.io/rocks/` once Pages is enabled. Pu
 | Mount | Select a miner, then tap the quad or hover. Tap the driven vehicle to dismount |
 | Production | Tap a finished bay, then **MINER**, **HAULER**, **DRONE**, **QUAD**, or **HOVER** |
 
-A direct order always overrides automation. Idle miners then pick the highest-priority reachable job from the panel (dig, build, collect ore, collect crystals). Reorder that list with the UP / DN buttons. On a phone, open that panel with **JOBS**.
+A direct order always overrides automation. Idle miners then pick the highest-priority reachable job from the panel. Digging starts at the top, then collect crystals, build, and collect ore. Reorder that list with the UP / DN buttons. On a phone, open that panel with **JOBS**. When the crystal quota is met, **CONTINUE** keeps the same cave open and **PLAY AGAIN** restarts the mission.
 
 ## Mission
 
-Dig out of the starting pocket, collect ore and energy crystals, and carry them back to the Tool Store. Collect **5 crystals** to finish. One wall is unstable and will rumble, then collapse and block a neighbouring tile.
+Dig out of the starting pocket, collect ore and energy crystals, and carry them back to the Tool Store. Collect **5 crystals** to finish. After that, **CONTINUE** keeps the same cave open and **PLAY AGAIN** restarts the mission. One wall is unstable and will rumble, then collapse and block a neighbouring tile. Unexplored caves stay dark until the crew opens them.
 
 Wall types:
 
@@ -134,7 +134,7 @@ shaders/headlamp_beam.gdshader  Cheap additive headlamp cone with dithered fallo
   hover_rig.gd         Four-fan hover hull, driver seat points, and rear bed
   vehicle_rig.gd       Shared vehicle kit: wheels, reels, CRTs, lamps, hazard plates
   cave_terrain.gd      Chunked rock walls and floors
-  cave_clutter.gd      Mining props, cables, work lights, loose stone
+  cave_clutter.gd      Mining props in explored caves, work lights, loose stone
   build_yard.gd        Player-built light pods, paths, and the production bay
   miner_rig.gd         Humanoid robot miner: plating, drill, headlamp, IK poses
   body_mesh.gd         Lofted, grime-tinted mesh builder

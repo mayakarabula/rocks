@@ -65,7 +65,7 @@ func set_build_kind(kind: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Game.mission_won:
+	if Game.mission_locked():
 		return
 	if event is InputEventScreenTouch:
 		_on_screen_touch(event)

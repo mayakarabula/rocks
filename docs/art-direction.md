@@ -33,6 +33,7 @@ Keep the playable cave bright enough to separate surfaces at a glance:
 - Floors: GUNMETAL / SLATE
 - Roof and distant void: SLATE / BLACK / VOID
 - Fog uses depth fade and starts beyond the nearby chambers
+- Unexplored caves stay dim, darker than the lit rooms and still readable as rock, until the crew opens them
 
 Hazard orange/black stripes mark the Tool Store trim, HUD panel edges, and selected miners. On the store the stripes are worn and broken into short plates. A queued or ordered dig is an orange outline that follows the exposed faces of that wall.
 
@@ -115,9 +116,9 @@ A flying sled, stencilled HV-1, a little wider than the quad:
 - The Tool Store is a worn concrete-and-gunmetal shelter: panel seams, a sooty plinth, a recessed door, and hazard stripes dulled toward ORANGE_DIM. It uses the same grit material as the cave clutter.
 - Built paths use the same steel-plate language as the Tool Store deck: seams, corner bolts, and tread bars. A worn orange line runs across each plate. Built light pods match the tripod work lights. A marked site shows the same shape unfinished and rises as a miner constructs it.
 - The production bay is a dark open works, distinct from the cream Tool Store: no front wall, side pylons, a rolled-up door, a crane that reaches out of the mouth, a tall stack, and a side tank. A finished bay shows an orange ring while it is selected.
-- Clutter tells the mining story: crates, drums, cable spools, gas bottles, a terminal, ore carts on rails, hand tools, hoses, spent bits, oil, and loose stone. Steel props and a cable run line the walls that face the default camera. A room gets its tripod work light only after the crew opens that cave.
-- Clutter is decoration only. Large pieces sit in corners, small ones at tile edges, and nothing but rails and a cart marks the haulage line. Placement is seeded by tile, so a level always looks the same.
-- `scripts/cave_terrain.gd` and `scripts/cave_clutter.gd` mesh the cave in 4×4-tile chunks. Digging rebuilds at most one terrain chunk and one clutter chunk per frame.
+- Clutter tells the mining story in explored caves: crates, drums, cable spools, gas bottles, toolboxes, hoses, spent drill bits, oil, and loose stone. Steel props and a cable run line the walls that face the default camera. Computers, pickaxes, rails, and ore carts stay off the cave floor. A sealed cave stays bare and dark until the crew opens it, then it lights up and gets its tripod work light.
+- Clutter is decoration only. Large pieces sit in corners, small ones at tile edges. Placement is seeded by tile, so a level always looks the same.
+- `scripts/cave_terrain.gd` and `scripts/cave_clutter.gd` mesh the cave in 4×4-tile chunks. Digging rebuilds at most one terrain chunk and one clutter chunk per frame, then relights the cave so a newly opened room comes out of the dark.
 
 ## Rendering notes
 

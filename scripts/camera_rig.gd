@@ -28,7 +28,7 @@ func setup(map_world_size: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if Game.mission_won:
+	if Game.mission_locked():
 		_apply_camera()
 		return
 	var pan := Vector3.ZERO
