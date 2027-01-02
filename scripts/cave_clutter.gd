@@ -5,11 +5,11 @@ extends Node3D
 ## Everything is decoration. It never blocks paths, and it stays out of the tile
 ## centres that miners walk through. Placement is seeded by tile, so a level
 ## always looks the same. Each chunk merges into one mesh plus one glow mesh.
-## Unexplored caves stay bare until the crew opens them.
+## Unexplored caves stay bare and unlit. Opening one does not place a light.
 
 const BIG := ["crates", "drums", "spool", "bottles"]
 const SMALL := ["toolbox", "hose", "bits", "jerrycan", "planks", "hard_hat"]
-const LEFTOVER := ["crates", "drums", "spool", "cart", "bottles", "terminal", "pickaxe", "shovel", "toolbox", "hose", "jerrycan", "planks", "hard_hat", "cable", "steel_prop", "rails", "oil"]
+const LEFTOVER := ["crates", "drums", "spool", "cart", "bottles", "terminal", "toolbox", "hose", "jerrycan", "planks", "hard_hat", "cable", "steel_prop", "rails", "oil"]
 
 var cave: CaveWorld
 var terrain: CaveTerrain
@@ -19,8 +19,6 @@ var terrain: CaveTerrain
 var _items: Dictionary = {}
 var _chunks: Dictionary = {}
 var _pending: Array[Vector2i] = []
-## Work lights wait here until their room is opened. Each entry is a corner tile.
-var _waiting_lights: Array[Vector2i] = []
 
 const OIL := Palette.SLATE
 const NO_SUPPORT := Vector2i(-1, -1)
@@ -66,6 +64,23 @@ func has_leftover_on(tile: Vector2i) -> bool:
 	return false
 
 
+func has_kind_on(tile: Vector2i, kind: String) -> bool:
+	for item in _items.get(tile, []):
+		if item["kind"] == kind:
+			return true
+	return false
+
+
+## True when a sealed cave still holds a work light.
+func has_work_light_in_unexplored() -> bool:
+	for tile in _items:
+		if cave.is_explored(tile):
+			continue
+		if has_kind_on(tile, "work_light"):
+			return true
+	return false
+
+
 func on_tile_opened(tile: Vector2i) -> void:
 	_drop_supported_by(tile)
 	var roll := _rand(tile, 3)
@@ -73,7 +88,6 @@ func on_tile_opened(tile: Vector2i) -> void:
 		_add(tile, "stones", _side_spot(tile, 4), 5)
 	elif roll < 0.42:
 		_add(tile, "bits", _side_spot(tile, 4), 5)
-	_light_explored_rooms()
 	_refresh(tile)
 
 
@@ -114,10 +128,8 @@ func _dress_rooms() -> void:
 			# The back corner comes first, so its work light faces the default camera.
 			corners.sort_custom(func(a, b): return _corner_rank(a) < _corner_rank(b))
 			var explored := _room_explored(room)
-			# Sealed caves stay empty. A work light waits until the crew opens the room.
+			# Sealed caves stay empty and dark. Opening one does not drop a light.
 			if not explored:
-				if not corners.is_empty():
-					_waiting_lights.append(corners[0])
 				continue
 			for i in corners.size():
 				var kind := "work_light"
@@ -217,20 +229,6 @@ func _room_explored(room: Array[Vector2i]) -> bool:
 		if cave.is_explored(tile):
 			return true
 	return false
-
-
-## Work lights appear only after the crew opens that cave.
-func _light_explored_rooms() -> void:
-	var still_waiting: Array[Vector2i] = []
-	for corner in _waiting_lights:
-		if not cave.is_explored(corner):
-			still_waiting.append(corner)
-			continue
-		var dir := _corner_dir(corner)
-		var spot := Vector3(dir.x, 0, dir.y) * 0.52
-		_add(corner, "work_light", spot, 2, atan2(-dir.x, -dir.y) + (_rand(corner, 6) - 0.5) * 0.5)
-		_refresh(corner)
-	_waiting_lights = still_waiting
 
 
 func _flood(start: Vector2i, seen: Dictionary) -> Array[Vector2i]:
