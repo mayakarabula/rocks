@@ -503,7 +503,7 @@ func _process(delta: float) -> void:
 		return
 	if _rig:
 		_rig.tick(delta, _pose_name(), _move_scale() if _is_walking() else 1.0)
-	if Game.mission_won:
+	if Game.mission_locked():
 		keep_clear()
 		return
 	if mount_target != null:

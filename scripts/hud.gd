@@ -198,6 +198,8 @@ func _build() -> void:
 	win_body.text = "The crew brought the energy crystals home."
 	win_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	win_box.add_child(win_body)
+	var keep_going := _big_button("CONTINUE", _continue_playing)
+	win_box.add_child(keep_going)
 	var restart := _big_button("PLAY AGAIN", func(): restart_pressed.emit())
 	win_box.add_child(restart)
 
@@ -472,8 +474,8 @@ func _relayout() -> void:
 	_win_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_win_panel.offset_left = -230
 	_win_panel.offset_right = 230
-	_win_panel.offset_top = -120
-	_win_panel.offset_bottom = 120
+	_win_panel.offset_top = -160
+	_win_panel.offset_bottom = 160
 
 	if _title:
 		_title.add_theme_font_size_override("font_size", 22 if _compact else 26)
@@ -486,6 +488,12 @@ func _show_toast(text: String) -> void:
 	_toast.text = text
 	_toast.visible = true
 	_toast_left = 2.4
+
+
+func _continue_playing() -> void:
+	Game.continue_playing()
+	_win_panel.visible = false
+	Game.show_toast("Keep exploring the cave")
 
 
 func _on_win() -> void:

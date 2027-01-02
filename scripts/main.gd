@@ -15,6 +15,8 @@ var _assign_timer: float = 0.0
 var _level: LevelData
 ## Screenshot hooks pose the crew. Play and smoke keep idle robots spaced.
 var crew_gathers: bool = true
+## Floor tiles that started sealed, so smoke can check a newly opened cave stays bare.
+var _smoke_sealed: Array[Vector2i] = []
 
 
 func _ready() -> void:
@@ -223,7 +225,7 @@ func _build_input() -> void:
 
 
 func _process(delta: float) -> void:
-	if Game.mission_won:
+	if Game.mission_locked():
 		return
 	_assign_timer -= delta
 	if _assign_timer <= 0.0:
@@ -278,7 +280,7 @@ func _stand_spawn(stand: Vector2i, index: int) -> Vector3:
 
 
 func _gather_idle_robots() -> void:
-	if not crew_gathers or Game.mission_won:
+	if not crew_gathers or Game.mission_locked():
 		return
 	# Only a robot carrying ore or a crystal walks back to the Tool Store.
 	for miner in miners:
@@ -289,7 +291,7 @@ func _gather_idle_robots() -> void:
 
 ## Keep robots apart, and keep them out of the Tool Store and finished buildings.
 func _flock_robots(delta: float) -> void:
-	if not crew_gathers or Game.mission_won or miners.is_empty():
+	if not crew_gathers or Game.mission_locked() or miners.is_empty():
 		return
 	const GAP := 1.95
 	const PUSH := 3.8
@@ -495,7 +497,7 @@ func _restart() -> void:
 
 func _run_launch_hooks() -> void:
 	var args := OS.get_cmdline_user_args()
-	if not args.is_empty() and not args.has("--smoke") and not args.has("--standshot") and not args.has("--standdemo") and not args.has("--droneshot") and not args.has("--quadshot") and not args.has("--hovershot") and not args.has("--watershot") and not args.has("--waterdemo"):
+	if not args.is_empty() and not args.has("--smoke") and not args.has("--standshot") and not args.has("--standdemo") and not args.has("--droneshot") and not args.has("--quadshot") and not args.has("--hovershot") and not args.has("--watershot") and not args.has("--waterdemo") and not args.has("--cluttershot"):
 		crew_gathers = false
 	if args.has("--smoke"):
 		await _run_smoke()
@@ -547,6 +549,8 @@ func _run_launch_hooks() -> void:
 		await _shot_water(_shot_path(args, "--watershot", "/tmp/rocks_water.png"))
 	elif args.has("--waterdemo"):
 		await _run_water_demo(_shot_path(args, "--waterdemo", "/tmp/rocks_water_demo"))
+	elif args.has("--cluttershot"):
+		await _shot_clutter(_shot_path(args, "--cluttershot", "/tmp/rocks_clutter"))
 	elif args.has("--crystalshot"):
 		await _shot_crystal(_shot_path(args, "--crystalshot", "/tmp/rocks_crystal.png"))
 	elif args.has("--worksshot"):
@@ -1008,6 +1012,29 @@ func _smoke_hover() -> bool:
 	return true
 
 
+func _smoke_clutter() -> bool:
+	if cave.clutter.has_kind("terminal") or cave.clutter.has_kind("pickaxe") or cave.clutter.has_kind("shovel"):
+		_smoke_fail("cave floor still has a computer or an old hand tool")
+		return false
+	if cave.clutter.has_kind("rails") or cave.clutter.has_kind("cart"):
+		_smoke_fail("cave floor still has rails or an ore cart")
+		return false
+	if cave.clutter.has_leftovers_in_unexplored():
+		_smoke_fail("an unexplored cave still has leftover props")
+		return false
+	_smoke_sealed.clear()
+	for y in cave.level.height:
+		for x in cave.level.width:
+			var tile := Vector2i(x, y)
+			if not cave.is_blocked(tile) and not cave.is_explored(tile):
+				_smoke_sealed.append(tile)
+	if _smoke_sealed.is_empty():
+		_smoke_fail("the cave has no sealed floor to check")
+		return false
+	print("SMOKE_CLUTTER items=", cave.clutter.item_count(), " sealed=", _smoke_sealed.size())
+	return true
+
+
 func _smoke_water() -> bool:
 	var water := _first_water()
 	if water.x < 0:
@@ -1348,6 +1375,74 @@ func _run_water_demo(prefix: String) -> void:
 	get_tree().quit()
 
 
+func _shot_clutter(prefix: String) -> void:
+	camera_rig.position = cave.base_center()
+	camera_rig.distance = 12.0
+	camera_rig.pitch = deg_to_rad(-42.0)
+	camera_rig.yaw = deg_to_rad(38.0)
+	await get_tree().create_timer(0.3).timeout
+	await _save_frame(prefix + "_start_cave.png")
+	var start := cave.world_to_tile(cave.base_center())
+	var wall := _find_nearby_diggable(start)
+	if wall.x < 0:
+		push_error("CLUTTERSHOT no diggable wall")
+		get_tree().quit(1)
+		return
+	miners[0].order_dig(wall)
+	var dug := false
+	for i in 1800:
+		await get_tree().process_frame
+		if not cave.is_blocked(wall):
+			dug = true
+			break
+	if not dug:
+		push_error("CLUTTERSHOT dig failed")
+		get_tree().quit(1)
+		return
+	await get_tree().create_timer(0.4).timeout
+	camera_rig.position = cave.tile_to_world(wall)
+	camera_rig.distance = 10.0
+	camera_rig.pitch = deg_to_rad(-40.0)
+	camera_rig.yaw = deg_to_rad(28.0)
+	await get_tree().create_timer(0.25).timeout
+	await _save_frame(prefix + "_opened_cave.png")
+	hud.visible = false
+	camera_rig.distance = 30.0
+	camera_rig.pitch = deg_to_rad(-46.0)
+	camera_rig.yaw = deg_to_rad(42.0)
+	camera_rig.position = cave.tile_to_world(Vector2i(11, 11))
+	await get_tree().create_timer(0.25).timeout
+	await _save_frame(prefix + "_dark_sealed_caves.png")
+	var sealed := Vector2i(-1, -1)
+	for y in cave.level.height:
+		for x in cave.level.width:
+			var tile := Vector2i(x, y)
+			if not cave.is_blocked(tile) and not cave.is_explored(tile):
+				sealed = tile
+				break
+		if sealed.x >= 0:
+			break
+	if sealed.x >= 0:
+		camera_rig.position = cave.tile_to_world(sealed)
+		camera_rig.distance = 11.0
+		camera_rig.pitch = deg_to_rad(-52.0)
+		camera_rig.yaw = deg_to_rad(28.0)
+		await get_tree().create_timer(0.25).timeout
+		await _save_frame(prefix + "_sealed_close.png")
+	hud.visible = true
+	camera_rig.position = cave.base_center()
+	camera_rig.distance = 12.0
+	camera_rig.pitch = deg_to_rad(-42.0)
+	camera_rig.yaw = deg_to_rad(38.0)
+	Game.add_crystal(Game.win_crystals)
+	await get_tree().create_timer(0.2).timeout
+	await _save_frame(prefix + "_mission_complete.png")
+	hud._continue_playing()
+	await get_tree().create_timer(0.2).timeout
+	await _save_frame(prefix + "_continued.png")
+	get_tree().quit()
+
+
 func _shot_water(path: String) -> void:
 	var water := _first_water()
 	if water.x >= 0:
@@ -1608,6 +1703,11 @@ func _run_smoke() -> void:
 	if cave.level.width != 24 or cave.level.height != 24:
 		_smoke_fail("expected 24x24 cave")
 		return
+	if Game.priorities.is_empty() or Game.priorities[0] != "dig":
+		_smoke_fail("digging should start at the top of the job list")
+		return
+	if not _smoke_clutter():
+		return
 	if not await _smoke_builds():
 		return
 	if not await _smoke_hauler():
@@ -1643,6 +1743,13 @@ func _run_smoke() -> void:
 	if path.is_empty():
 		_smoke_fail("pathfinding did not update after dig")
 		return
+	if cave.clutter.has_leftovers_in_unexplored():
+		_smoke_fail("digging left props in a still-sealed cave")
+		return
+	for tile in _smoke_sealed:
+		if cave.is_explored(tile) and cave.clutter.has_leftover_on(tile):
+			_smoke_fail("a newly opened cave gained leftover props")
+			return
 	# Play the mission: queue reachable digs and let miners collect crystals.
 	Engine.time_scale = 12.0
 	var guard := 0
@@ -1659,6 +1766,13 @@ func _run_smoke() -> void:
 	Engine.time_scale = 1.0
 	if not Game.mission_won:
 		_smoke_fail("automation did not collect enough crystals (got %d)" % Game.crystals)
+		return
+	if not Game.mission_locked():
+		_smoke_fail("the cave should pause when the mission completes")
+		return
+	Game.continue_playing()
+	if Game.mission_locked() or not Game.continued:
+		_smoke_fail("continue did not resume the cave")
 		return
 	print("SMOKE_OK dug=", wall, " crystals=", Game.crystals, " ore=", Game.ore)
 	get_tree().quit(0)

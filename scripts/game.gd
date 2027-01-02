@@ -4,6 +4,7 @@ extends Node
 
 signal resources_changed
 signal mission_complete
+signal mission_continued
 signal priorities_changed
 signal selection_changed
 signal toast(text: String)
@@ -19,10 +20,12 @@ var ore: int = 0
 var crystals: int = 0
 var win_crystals: int = 5
 var mission_won: bool = false
+## After the quota, the crew can keep working in the same cave.
+var continued: bool = false
 var level_name: String = "First Pocket"
 
 ## Highest priority first. Idle miners consult this list.
-var priorities: Array[String] = ["collect_crystal", "build", "dig", "collect_ore"]
+var priorities: Array[String] = ["dig", "collect_crystal", "build", "collect_ore"]
 
 var selected_count: int = 0
 
@@ -32,8 +35,9 @@ func reset_for_level(p_win_crystals: int, p_level_name: String) -> void:
 	crystals = 0
 	win_crystals = p_win_crystals
 	mission_won = false
+	continued = false
 	level_name = p_level_name
-	priorities = ["collect_crystal", "build", "dig", "collect_ore"]
+	priorities = ["dig", "collect_crystal", "build", "collect_ore"]
 	selected_count = 0
 	resources_changed.emit()
 	priorities_changed.emit()
@@ -61,6 +65,18 @@ func add_crystal(amount: int = 1) -> void:
 	if crystals >= win_crystals and not mission_won:
 		mission_won = true
 		mission_complete.emit()
+
+
+## True while the win panel is up and the cave is frozen.
+func mission_locked() -> bool:
+	return mission_won and not continued
+
+
+func continue_playing() -> void:
+	if not mission_won or continued:
+		return
+	continued = true
+	mission_continued.emit()
 
 
 func move_priority(index: int, direction: int) -> void:

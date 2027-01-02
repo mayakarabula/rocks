@@ -10,6 +10,8 @@ const ROCK_CELLS := 6
 const FLOOR_CELLS := 4
 const FLOOR_Y := 0.02
 const CREST := 1.3
+## Unexplored caves stay this dark, so a sealed room is hard to read.
+const UNLIT := 0.07
 ## Wall profile as [distance into the rock, height]: a cut face, a ledge, then
 ## a second face up to the roof.
 const PROFILE := [
@@ -78,6 +80,13 @@ func rebuild_around(tile: Vector2i) -> void:
 	for chunk in chunks_around(tile):
 		if chunk != own and not _pending.has(chunk):
 			_pending.append(chunk)
+
+
+## Relight every chunk after a dig or collapse changes which caves are explored.
+func relight() -> void:
+	_pending.clear()
+	for chunk in all_chunks():
+		_rebuild_chunk(chunk)
 
 
 func _process(_delta: float) -> void:
@@ -167,9 +176,11 @@ func _emit_rock(tile: Vector2i, surfaces: Dictionary) -> void:
 	var size := cave.tile_size
 	var origin := Vector3(tile.x * size, 0, tile.y * size)
 	var open: Array[Rect2] = []
+	var open_tiles: Array[Vector2i] = []
 	for n in NEIGHBOURS:
 		if not cave.is_blocked(tile + n):
 			open.append(Rect2(Vector2(tile + n) * size, Vector2.ONE * size))
+			open_tiles.append(tile + n)
 	if open.is_empty():
 		var roof := _surface(surfaces, "roof")
 		var y := CaveWorld.ROOF_Y
@@ -188,12 +199,20 @@ func _emit_rock(tile: Vector2i, surfaces: Dictionary) -> void:
 		for ix in n:
 			var p := origin + Vector3(ix, 0, iz) * (size / ROCK_CELLS)
 			var d := size
-			for rect in open:
+			var nearest := open_tiles[0]
+			for i in open.size():
+				var rect: Rect2 = open[i]
 				var dx := maxf(maxf(rect.position.x - p.x, p.x - rect.end.x), 0.0)
 				var dz := maxf(maxf(rect.position.y - p.z, p.z - rect.end.y), 0.0)
-				d = minf(d, sqrt(dx * dx + dz * dz))
+				var dist := sqrt(dx * dx + dz * dz)
+				if dist < d:
+					d = dist
+					nearest = open_tiles[i]
 			p.y = _height(p, d)
-			tints.append(_rock_tint(p, d))
+			var tint := _rock_tint(p, d)
+			if not cave.is_explored(nearest):
+				tint = Color(tint.r * UNLIT, tint.g * UNLIT, tint.b * UNLIT, tint.a)
+			tints.append(tint)
 			depths.append(d)
 			# Break up the grid, except on the cut line and where the roof is flat.
 			var loose := smoothstep(0.0, 0.3, d) * (1.0 - smoothstep(1.4, 1.95, d)) * 0.24
@@ -265,6 +284,8 @@ func _emit_rubble(tile: Vector2i, surface: Surface) -> void:
 			var lump := _chip.get_noise_2d(p.x * 1.4, p.z * 1.4)
 			p.y = maxf(0.05, lerpf(0.18, CaveWorld.RUBBLE_Y, sqrt(inset)) + lump * 0.42)
 			var shade := clampf(0.55 + p.y * 0.35 + lump * 0.35, 0.3, 1.0)
+			if not _touches_explored(tile):
+				shade *= UNLIT
 			points.append(p)
 			tints.append(Color(shade, shade, shade))
 	for iz in ROCK_CELLS:
@@ -296,6 +317,8 @@ func _emit_water(tile: Vector2i, surface: Surface) -> void:
 			# A pale rim on the shoreline, so the pool edge reads at a glance.
 			if _water_shore(tile, ix, iz):
 				tint = Color(0.78, 0.88, 0.98)
+			if not cave.is_explored(tile):
+				tint = Color(tint.r * UNLIT, tint.g * UNLIT, tint.b * UNLIT, tint.a)
 			points.append(p)
 			tints.append(tint)
 	for iz in FLOOR_CELLS:
@@ -319,6 +342,14 @@ func _water_shore(tile: Vector2i, ix: int, iz: int) -> bool:
 
 func _dry_floor(tile: Vector2i) -> bool:
 	return cave.level.in_bounds(tile) and not cave.is_blocked(tile) and not cave.is_water(tile)
+
+
+func _touches_explored(tile: Vector2i) -> bool:
+	for dir in SIDES:
+		var next := tile + dir
+		if cave.level.in_bounds(next) and not cave.is_blocked(next) and cave.is_explored(next):
+			return true
+	return false
 
 
 func _emit_floor(tile: Vector2i, surface: Surface) -> void:
@@ -345,6 +376,8 @@ func _emit_floor(tile: Vector2i, surface: Surface) -> void:
 			if cave.is_base_deck(tile):
 				shade *= 0.82
 			shade = clampf(shade, 0.3, 1.0)
+			if not cave.is_explored(tile):
+				shade *= UNLIT
 			points.append(p)
 			tints.append(Color(shade * 0.92, shade * 0.96, shade))
 	for iz in FLOOR_CELLS:
